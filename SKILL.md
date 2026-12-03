@@ -1,6 +1,6 @@
 ---
 name: temporal-serverless
-description: 'Deploy and operate Temporal Workers on serverless compute (AWS Lambda, GCP Cloud Run) driven by the Worker Controller Instance (WCI). Use when the user mentions: "serverless worker", "Temporal serverless", "Worker Controller Instance", "WCI", "deploy Temporal worker on Lambda", "Lambda packaging", "Lambda timeout", "WCI inspection", "CloudFormation Temporal", "Cloud Run worker", "deploy Temporal worker on Cloud Run", "serverless Worker OpenTelemetry", "ADOT Lambda layer", "Cloud Run Collector sidecar". Not for SDK telemetry outside the Lambda and Cloud Run packages, such as exporters, tracing plugins, or Worker heartbeats (temporal-developer), or for metric queries, dashboards, and alerts (temporal-observability).'
+description: 'Deploy and operate Temporal Workers on serverless compute (AWS Lambda, GCP Cloud Run, Modal) driven by the Worker Controller Instance (WCI). Use when the user mentions: "serverless worker", "Temporal serverless", "Worker Controller Instance", "WCI", "deploy Temporal worker on Lambda", "Lambda packaging", "Lambda timeout", "WCI inspection", "CloudFormation Temporal", "Cloud Run worker", "deploy Temporal worker on Cloud Run", "Temporal worker on Modal", "deploy Temporal worker on Modal", "serverless Worker OpenTelemetry", "ADOT Lambda layer", "Cloud Run Collector sidecar". Not for SDK telemetry outside the Lambda and Cloud Run packages, such as exporters, tracing plugins, or Worker heartbeats (temporal-developer), or for metric queries, dashboards, and alerts (temporal-observability).'
 disable-model-invocation: true
 ---
 
@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 ## Overview
 
-This skill helps users deploy and operate Temporal Workers on serverless compute. On AWS Lambda, Temporal invokes the Worker on demand through the Worker Controller Instance (WCI); the Worker processes available Tasks and shuts down, scaling to zero when idle. On GCP Cloud Run, the WCI instead resizes a Worker Pool whose instances run ordinary long-lived Workers. The skill produces Worker code, deployment configuration, connection configs, and packaging steps for the chosen SDK, and walks users through troubleshooting when serverless Workers aren't picking up Tasks.
+This skill helps users deploy and operate Temporal Workers on serverless compute. On AWS Lambda, Temporal invokes the Worker on demand through the Worker Controller Instance (WCI); the Worker processes available Tasks and shuts down, scaling to zero when idle. On GCP Cloud Run, the WCI instead resizes a Worker Pool whose instances run ordinary long-lived Workers. On Modal, the WCI spawns a Modal Function call, and the Worker runs for the life of that call. The skill produces Worker code, deployment configuration, connection configs, and packaging steps for the chosen SDK, and walks users through troubleshooting when serverless Workers aren't picking up Tasks.
 
 ## Observability scope
 
@@ -25,6 +25,7 @@ Not covered here:
 |---|---|---|---|
 | AWS | Lambda | Supported — Public Preview, open to all Temporal Cloud customers | `references/aws-lambda/` |
 | GCP | Cloud Run | Supported — Public Preview, open to all Temporal Cloud customers | `references/gcp-cloud-run/` |
+| Modal | Modal Functions | Supported — Pre-release, Temporal Cloud only, enabled on request | `references/modal/` |
 
 Only a provider marked Supported is covered. If a request names another, say it is not supported and stop; do not adapt a supported provider's material to it. **Never let the provider be an unstated assumption:** when the request does not name one, it is settled in step 1, derived from the Namespace or asked, and stated to the user, not silently defaulted.
 
@@ -48,7 +49,13 @@ Every supported provider's directory carries the same shared layout — `constra
 | Java | `references/gcp-cloud-run/sdk-java.md` |
 | .NET | `references/gcp-cloud-run/sdk-dotnet.md` |
 
-**Public Preview is not GA.** The APIs are still evolving and may change: pin SDK and CLI versions for anything long-lived, and read the installed package's actual API surface rather than writing from memory.
+| SDK language | Modal reference |
+|---|---|
+| Python | `references/modal/sdk-python.md` |
+
+Modal supports Python only. If a Modal request names another SDK, say so and stop; do not adapt a Lambda or Cloud Run SDK guide to it.
+
+**Public Preview is not GA.** The APIs are still evolving and may change: pin SDK and CLI versions for anything long-lived, and read the installed package's actual API surface rather than writing from memory. Modal is earlier still, in pre-release: its Python integration is experimental, so pin it exactly.
 
 ## Deployment workflow
 
@@ -110,9 +117,11 @@ Where the harness has a todo list, use it *in addition to* the printed checklist
 
 **A step is complete when its verification passed — not when its command exited zero.** Several commands in this workflow exit clean having done nothing: the traffic-shifting and key-revocation commands no-op when their confirmation prompt goes unanswered, and providers return from create and update calls while the resource is still settling. Check an item off against state you read back, not against an exit code. When a step's verification fails, say which step you are on and what it is blocked on rather than moving down the list.
 
-1. **Scope the task.** Identify the SDK language (Go, Python, TypeScript, Java, or .NET), the deployment target (Temporal Cloud or self-hosted — self-hosted has its own server prerequisites), the compute provider, and whether this is a new setup, a configuration change, or troubleshooting. Confirm the deployment target is compatible with the chosen provider — see "A Namespace on the target cloud provider is required" under Provider-neutral principles. Ensure a Temporal client/CLI is available. For Lambda, it must also be authenticated to the target at this point. For Cloud Run, check only that the `temporal` CLI is installed: its authenticated profile is created by the operator hand-off after approval, unless the operator reuses a working one (`references/gcp-cloud-run/setup.md`). Each changes the specifics. Read `references/concepts.md` for shared concepts, `references/<provider>/constraints.md` for the selected provider's lifecycle rules, and `references/<provider>/setup.md` for compatibility and client-setup details.
+1. **Scope the task.** Identify the SDK language (Go, Python, TypeScript, Java, or .NET), the deployment target (Temporal Cloud or self-hosted — self-hosted has its own server prerequisites), the compute provider, and whether this is a new setup, a configuration change, or troubleshooting. Confirm the deployment target is compatible with the chosen provider — see "A Namespace on the target cloud provider is required" under Provider-neutral principles. Ensure a Temporal client/CLI is available. For Lambda, it must also be authenticated to the target at this point. For Cloud Run, check only that the `temporal` CLI is installed: its authenticated profile is created by the operator hand-off after approval, unless the operator reuses a working one (`references/gcp-cloud-run/setup.md`). Modal works the same way, and needs a `temporal` CLI recent enough to have `worker deployment version compute-config modal-function` (`references/modal/setup.md`). Each changes the specifics. Read `references/concepts.md` for shared concepts, `references/<provider>/constraints.md` for the selected provider's lifecycle rules, and `references/<provider>/setup.md` for compatibility and client-setup details.
 
    **Derive the compute provider from the Namespace's cloud provider.** An AWS-hosted Namespace uses AWS Lambda; a GCP-hosted Namespace uses GCP Cloud Run. State the derived provider with the Namespace choice, and if the request names a provider, check that it matches. When `tcld` cannot be used, the Namespace's region settles it: `aws-us-east-1` is AWS, `gcp-us-central1` is GCP. Ask the provider as a structured question only for a self-hosted Temporal Service, where either is possible; carry each option's status from the support table in its description, and note that Activity duration can decide it, because Lambda caps an invocation at 15 minutes and Cloud Run does not.
+
+   **Modal is the exception: it is not tied to the Namespace's cloud.** Use it only when the request names Modal; any Namespace that accepts API keys qualifies, on either cloud. Modal is Temporal Cloud only and Python only, and in pre-release, so confirm the user has access before going further (`references/modal/setup.md`).
 
    **Any `tcld` call can start a browser sign-in when its session has expired**, including a read-only one. Tell the user before the first `tcld` call, so a login is never a silent side effect of discovery. If you do not know whether the session is valid, ask the user to run `tcld login` in their own terminal first. If a `tcld` call stalls without output, stop it and ask the user to log in rather than waiting.
 
@@ -120,7 +129,7 @@ Where the harness has a todo list, use it *in addition to* the printed checklist
 
    - List names with `tcld namespace list`, following `nextPageToken` with `--page-token` when it is set.
    - Run `tcld namespace get -n <namespace>` for each candidate. Read its provider from `.spec.regionId.provider` (for example `CloudProviderGcp`), its region from `.spec.regionId.name`, and its authentication method from `.spec.authMethod`.
-   - For Cloud Run, which authenticates with an API key, offer only Namespaces whose authentication method accepts API keys. The provider decides eligibility; the region does not.
+   - For Cloud Run and Modal, which authenticate with an API key, offer only Namespaces whose authentication method accepts API keys. For Cloud Run the provider decides eligibility; the region does not. For Modal, the Namespace's provider does not matter.
 
    If the user names a Namespace that is not in the list, confirm it with `tcld namespace get` before continuing: `NotFound` means it does not exist in this account.
 
@@ -142,6 +151,8 @@ Where the harness has a todo list, use it *in addition to* the printed checklist
    Offer exactly two options plus the free-text escape: the identifying prefix, and "no prefix" — some users genuinely own the account. Do not offer a second prefix string; the consequential choice is prefix versus none, and anything else goes in free text. When you offer "no prefix," say what it risks in the same breath: unprefixed names can collide with or shadow an existing deployment, and that surfaces as another team's Worker behaving oddly rather than as an error you will see.
 
    **For Cloud Run, ask the GCP project and the pool's region as their own structured questions.** Run `gcloud projects list`, `gcloud config get-value project`, and `gcloud config get-value run/region` first. When more than one project is visible, ask for the project with the current one as the first option, labelled by its source ("your current gcloud config"), plus "Other"; ask for the region the same way. Only when a single project is visible may you state it instead of asking. **Never treat a non-specific reply such as "go ahead" or "defaults OK" as confirming a project, region, or Namespace:** ask again with a structured question. Confirm the Namespace, project, region, and prefix explicitly, using more than one round of questions when needed and never omitting options. Do not proceed on an unconfirmed value without naming it in step 2's approval list, and name the project and region there in any case rather than relying on ambient `gcloud` configuration.
+
+   **For Modal, ask the Modal workspace and environment as their own structured questions.** Run `modal profile current` and `modal environment list` first, through the project's `uv run`; offer the signed-in workspace as the first option, labelled by its source, plus "Other", and list every environment. The workspace must be one the Temporal Cloud account has connected, or will connect in the hand-off (`references/modal/iam.md`). Confirm both explicitly; never treat "go ahead" as confirming them.
 
 2. **Confirm you can make the required changes — before making any.** Determine which credentials are available (for the compute provider and for Temporal) and confirm the active identity actually has permission to make the changes the task needs — creating or updating compute resources, creating roles, registering deployment versions. Verify *both* sides: the compute provider AND Temporal access. Do not run account-mutating commands and let them fail partway. **If access is missing or unconfirmed, stop and ask the user how they want to proceed** — extend their identity's permissions, have an administrator make the change and hand back the result, or generate the commands for the user to run under a privileged identity. Changing a user's cloud account is consequential; confirm authorization and the preferred method first. → `references/<provider>/iam.md` (exact permissions, compute-provider preflight) and `references/<provider>/setup.md` (Temporal connection preflight).
 
@@ -175,6 +186,10 @@ Where the harness has a todo list, use it *in addition to* the printed checklist
 
    List the project and region; any APIs that still need enabling, and the Cloud Build submission; the Artifact Registry repository, if new, and the image; the Worker Pool; the runner service account and the dedicated invoker, with its Terraform state directory; the secret for the Worker's key; the operator's CLI profile, new or reused; the deployment name, build ID, and Task Queue; and logs. Say that the user creates the Temporal API keys, one for the Worker and one for the operator unless the operator reuses a working profile, and enters each in its own hand-off, and that they may also need to run `terraform apply` or the secret IAM grant in their own terminal if the agent's environment blocks them. Note that the Temporal deployment name is checked right after the hand-offs, because a new CLI profile does not exist before approval.
 
+   #### Modal
+
+   List the Modal workspace and environment; the App, named with the prefix and build ID, and its Worker Function; the Modal Secret for the Worker's key; whether the workspace connection already exists or an Account Owner or Global Admin must make it; the operator's CLI profile, new or reused; and the deployment name, build ID, and Task Queue. Say that the user creates the Temporal API keys, one for the Worker and one for the operator unless the operator reuses a working profile, and enters each in its own hand-off; and that connecting the workspace is a browser step only they can do. A deployed App costs nothing while no Function call runs, but each Worker start is a billable call.
+
 ### AWS Lambda: steps 3–8
 
 3. **Author the Worker.** *Install the SDK's serverless Worker package before writing any code* — it is usually shipped separately from the main SDK — sometimes on its own version line, sometimes in lockstep with it, and in one SDK not separately at all — so having the base SDK installed does not mean it is importable. Then read the installed package's actual API surface and write against that; these are Public Preview APIs that drift between versions, and generating code from memory costs a build cycle. Entry-point names are not consistent between SDKs, so inspect first rather than pattern-matching from another language. Every Workflow must declare a versioning behavior (`Pinned` or `AutoUpgrade`), per-Workflow or as a Worker-level default — code without it fails at runtime. → `references/<provider>/sdk-<language>.md` (package, install, API inspection, entry point, handler shape, versioning behavior, tuned defaults).
@@ -207,6 +222,22 @@ Steps 3 and 5 need no API key: write and build the image, and apply Step 5's Ter
 
 8. **Hand back the inventory first; offer teardown as the closing note.** Include the project and region; the Artifact Registry repository, image tag, and digest; the Worker Pool; the runner and invoker service accounts, and whether this run created the invoker; the Terraform state directory; the secret and its versions; the deployment name, build ID, and Task Queue; the local CLI profile; and, for each Temporal API key, who created it, who owns it, and whether it is the Worker's, the operator's, or both. Follow the same inventory-before-teardown and approval rules as the Lambda path. → `references/gcp-cloud-run/setup.md`.
 
+### Modal: steps 3–8
+
+Step 3 needs no API key: write the Worker while the user runs the hand-offs. Step 4 waits for the Worker's secret, and Step 6 for the operator's profile and the workspace connection. Deliver the hand-offs as `references/modal/setup.md` describes: end the turn with the user's actions first, and repeat them in full while the run is blocked on them.
+
+3. **Author the Worker.** Install `temporalio-modal-function-worker`, pinned, and read its installed API before writing code. Write one top-level Modal Function that calls `run_worker` with the Function's own timeout, set the required Worker Versioning behavior, and make the deployment name and build ID match the version to be registered. → `references/modal/sdk-python.md`.
+
+4. **Deploy the App.** Deploy each build ID as its own App into the confirmed environment, after the Worker's secret exists there, and confirm the App lists the Worker Function. Never redeploy a new build into an App a live version uses. → `references/modal/setup.md`, `references/modal/versioning.md`.
+
+5. **Connect the Modal workspace.** Reuse the account's existing connection to the workspace when there is one. Otherwise an Account Owner or Global Admin connects it in the Cloud UI; the agent cannot. Record the workspace ID. → `references/modal/iam.md`.
+
+6. **Register the Worker Deployment Version, verify the registration bootstrap, then set it current.** Point the version at the App, Function, environment, and workspace ID; confirm the version exists and the expected Task Queue types are bound before shifting traffic. → `references/modal/setup.md`.
+
+7. **Verify.** Start a Workflow, confirm its history progresses, and confirm the matching Modal Function call logs show the Worker starting, polling, and executing the Task. If it does not progress, → `references/modal/diagnostics.md`.
+
+8. **Hand back the inventory first; offer teardown as the closing note.** Include the Modal workspace and environment; the App and any pinned App version; the secret and whether this run created it; whether this run created the workspace connection; the deployment name, build ID, and Task Queue; the local CLI profile; and, for each Temporal API key, who created it, who owns it, and whether it is the Worker's, the operator's, or both. Follow the same inventory-before-teardown and approval rules as the Lambda path, and never disconnect a workspace without the user's confirmation that nothing else in the account uses it. → `references/modal/setup.md`.
+
 ## Working practices
 
 How to move through the workflow above.
@@ -234,13 +265,13 @@ How to move through the workflow above.
 
 Temporal creates and manages the WCI automatically once a Worker Deployment Version has a compute provider. Never create, start, or manage it yourself. Read `references/wci.md` for its lifecycle, inputs, inspection commands, and health interpretation.
 
-Then use the selected provider's diagnostics: `references/aws-lambda/diagnostics.md` for Lambda invocation failures, or `references/gcp-cloud-run/diagnostics.md` for Cloud Run pool-resizing failures.
+Then use the selected provider's diagnostics: `references/aws-lambda/diagnostics.md` for Lambda invocation failures, `references/gcp-cloud-run/diagnostics.md` for Cloud Run pool-resizing failures, or `references/modal/diagnostics.md` for Modal Function-call failures.
 
 ## Provider-neutral principles
 
 Surface these early — they apply regardless of compute provider:
 
-- **A Namespace on the target cloud provider is required.** A Serverless Worker runs only on the cloud provider that hosts its Temporal Cloud Namespace — there is no cross-cloud pairing. Confirm the user has a Namespace on the provider they intend to run compute on *before* building anything; without one, the work stops there and they need either a Namespace on that provider or a different provider. A mismatch is not caught at deploy time — it fails later, at connection time. **Regions do not have to match:** a Namespace in one region can drive a compute unit in another, so never tell a user to move or re-create a Namespace to line up regions.
+- **A Namespace on the target cloud provider is required.** A Serverless Worker runs only on the cloud provider that hosts its Temporal Cloud Namespace — there is no cross-cloud pairing. Confirm the user has a Namespace on the provider they intend to run compute on *before* building anything; without one, the work stops there and they need either a Namespace on that provider or a different provider. A mismatch is not caught at deploy time — it fails later, at connection time. **Regions do not have to match:** a Namespace in one region can drive a compute unit in another, so never tell a user to move or re-create a Namespace to line up regions. Modal runs outside both clouds, so this rule does not apply to it: any API-key Namespace in the account can use a connected Modal workspace.
 - **Use `tcld` for every Temporal Cloud control-plane operation** — accounts, Namespaces, API keys, users, service accounts. Do not use the unified CLI's `temporal cloud …` subcommands for them. Worker Deployments and Workflows are *not* control-plane operations: they live on the Namespace frontend, have no `tcld` equivalent, and use `temporal worker deployment …`. → `references/<provider>/setup.md`.
 - **Versioning behavior is mandatory.** Every Workflow needs `Pinned` or `AutoUpgrade`, or the Worker sets a default.
 - **Deployment name and build ID must match exactly** between the Worker code and the Worker Deployment Version. A mismatched Worker polls under another version and never creates the intended Task Queue binding.
@@ -263,6 +294,13 @@ Surface these early — they apply regardless of compute provider:
 
 Cloud Run Workers use ordinary long-lived Worker APIs and have no invocation deadline. Handle scale-in with graceful shutdown and Heartbeats, and give the pool a Task Queue separate from independently managed Workers. → `references/gcp-cloud-run/constraints.md`.
 
+### Modal
+
+- **The Function timeout bounds every Activity attempt.** Pass the same timeout to `@app.function` and to `run_worker`, and tune it with `graceful_shutdown_timeout` and `shutdown_deadline_buffer` for long Activities. → `references/modal/constraints.md`.
+- **One Function call is one Worker.** Never enable concurrent inputs on the Worker Function.
+- **The workspace connection is account-wide and per Modal user.** Disconnecting revokes it for every Namespace in the account, and for any other Temporal account the same Modal user connected the workspace to. → `references/modal/iam.md`.
+- **Eager Activities are always disabled**, as on Lambda.
+
 ## Troubleshooting
 
 ### AWS Lambda
@@ -272,6 +310,10 @@ Start by determining whether the Worker is being invoked at all. Then, in priori
 ### GCP Cloud Run
 
 Start with the intended version's expected Task Queue bindings. If they are absent, correlate the WCI registration result, requested pool count, `lastModifier`, image digest, and Worker startup identity log using the decision table. If they are present, continue with current-version routing and Task execution. Treat Validate Connection as a read-only pool lookup, not proof that Temporal can resize the pool. → `references/gcp-cloud-run/diagnostics.md`.
+
+### Modal
+
+Start with the intended version's expected Task Queue bindings. If they are absent, read the WCI's failing Activity and match its error message — workspace not connected, App or Function not found, Modal enablement missing — then read the Function call's logs. Validate Connection looks the Function up with the account's current grant, so a pass proves the connection and names but not that the Worker starts. → `references/modal/diagnostics.md`.
 
 ## Common Pitfalls
 
@@ -296,6 +338,15 @@ High-impact mistakes — warn the user proactively. Each is a symptom → cause 
 4. **Scale-in interrupts an Activity.** Graceful shutdown cannot guarantee completion. Heartbeat resumable progress and keep the shutdown timeout below Cloud Run's termination window. → `references/gcp-cloud-run/constraints.md`.
 5. **Task Queue shared with an independently managed fleet.** The rate-based scaler sees the full queue workload and provisions duplicate capacity. Use a separate Task Queue. → `references/gcp-cloud-run/constraints.md`.
 6. **Validate Connection passes but the pool never resizes.** For Cloud Run it proves impersonation and `run.workerPools.get`, but does not exercise `run.workerPools.update` or start an instance. Check the registration bootstrap, Task Queue binding, and update permission. → `references/gcp-cloud-run/diagnostics.md`.
+
+### Modal
+
+1. **Deployment name / build ID mismatch → repeated calls.** The Worker polls under another version, the Task stays unprocessed, and Temporal keeps spawning calls. Make the values in code match the registered version.
+2. **Redeploying a live App.** A new `modal deploy` into an App a version uses changes the code under that version. Deploy each build ID as its own App, or pin `--app-version`. → `references/modal/versioning.md`.
+3. **Timeouts that disagree.** A `modal_function_timeout` that differs from `@app.function(timeout=...)` stops the Worker too early or lets Modal kill it mid-shutdown. → `references/modal/constraints.md`.
+4. **Workspace not connected, or the wrong `workspace_id`.** Registration is rejected with `no Modal credentials are available for workspace`. Connect the workspace or correct the ID. → `references/modal/iam.md`.
+5. **Secret in the wrong environment.** Modal Secrets are per environment; the deploy or the call fails when the secret is not where the App runs. → `references/modal/setup.md`.
+6. **Disconnecting a shared workspace.** It stops Worker starts for every version in the account that uses it. → `references/modal/iam.md`.
 
 ## Routing to reference files
 
@@ -338,6 +389,19 @@ Most questions need 2–3 reference files.
 | Check whether an existing Worker Pool is configured correctly. | `references/gcp-cloud-run/diagnostics.md` |
 | Metrics, tracing, logs, or scaling signals. | `references/gcp-cloud-run/observability.md` + the selected SDK reference |
 | Self-hosted Temporal Service prerequisites. | `references/gcp-cloud-run/self-hosted.md` + `references/gcp-cloud-run/iam.md` |
+
+### Modal
+
+| User intent | Reference file(s) |
+|---|---|
+| Execution model, Function timeout, Activity duration, Worker starts, container settings, or mixed fleets. | `references/modal/constraints.md` + `references/modal/sdk-python.md` |
+| Deploy, register, verify, or tear down a Modal Worker. | `references/modal/setup.md` + `references/modal/sdk-python.md` |
+| Hand off, reuse, or rotate the Worker's or the operator's Temporal API key. | `references/modal/setup.md` |
+| Connect, reuse, or disconnect a Modal workspace; Modal and Temporal permissions. | `references/modal/iam.md` |
+| Update, publish a new build, pin an App version, or roll back. | `references/modal/versioning.md` |
+| Worker not starting, Workflows not progressing, or registration rejected. | `references/wci.md` + `references/modal/diagnostics.md` |
+| Logs, telemetry flush, or Worker-start signals. | `references/modal/observability.md` + `references/modal/sdk-python.md` |
+| Self-hosted Temporal Service. | `references/modal/self-hosted.md` |
 
 ## Out of Scope
 
