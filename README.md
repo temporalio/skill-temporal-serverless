@@ -2,7 +2,7 @@
 
 Deploy and operate [Temporal](https://temporal.io/) Workers on serverless compute with help from a coding agent. The skill guides an agent through the complete AWS Lambda lifecycle: scoping, access checks, Worker implementation, packaging, deployment, Temporal registration, verification, troubleshooting, updates, and rollback.
 
-It also supports GCP Cloud Run Worker Pools through a separate pool-based path, without changing the Lambda workflow.
+It also supports GCP Cloud Run Worker Pools through a separate pool-based path, and Modal Functions in pre-release, without changing the Lambda workflow.
 
 > [!WARNING]
 > This skill is in Public Preview and will continue to evolve. Pin the Temporal SDK and CLI versions for long-lived projects, plus any provider-specific package you use, such as the AWS Lambda serverless Worker package or a Cloud Run OpenTelemetry helper.
@@ -10,6 +10,7 @@ It also supports GCP Cloud Run Worker Pools through a separate pool-based path, 
 > [!NOTE]
 > Temporal Serverless Workers on AWS Lambda are in Public Preview and are available to all Temporal Cloud customers without an access request.
 > GCP Cloud Run is also in Public Preview and available without an access request.
+> Modal is in pre-release for Temporal Cloud: Temporal enables it on request, through your account team or a support ticket.
 
 ## What the skill can do
 
@@ -26,19 +27,24 @@ It also supports GCP Cloud Run Worker Pools through a separate pool-based path, 
 - Containerize and deploy one immutable Worker Pool per build ID.
 - Configure separate Cloud Run runner and invoker service accounts.
 - Diagnose WCI-driven pool resizing, scale-in interruption, quotas, and pool annotations.
+- Build Python Workers that run inside Modal Functions with `temporalio-modal-function-worker`.
+- Deploy one Modal App per build ID and register it with the Modal workspace connected to your Temporal Cloud account.
+- Diagnose Modal Function calls, workspace connection errors, and Worker timeouts.
 
 ## Support
 
 | Area | Supported |
 |---|---|
-| Compute | AWS Lambda and GCP Cloud Run — Public Preview |
-| Temporal | Temporal Cloud and self-hosted Temporal Service |
-| SDKs | Go, Python, TypeScript, Java, .NET |
+| Compute | AWS Lambda and GCP Cloud Run — Public Preview; Modal — Pre-release |
+| Temporal | Temporal Cloud and self-hosted Temporal Service; Modal is Temporal Cloud only |
+| SDKs | Go, Python, TypeScript, Java, .NET; Modal is Python only |
 | Other compute providers | Not currently supported by this skill |
 
 For Temporal Cloud, the Namespace must be hosted on AWS. The Namespace and Lambda function may be in different AWS regions.
 
 For Cloud Run, the Namespace must be hosted on GCP. The Namespace and Worker Pool may be in different GCP regions.
+
+For Modal, the Namespace may be hosted on either cloud, and must accept API keys.
 
 ## Before you start
 
@@ -53,6 +59,13 @@ Before starting, make sure you can sign in to the accounts for the compute provi
 
 - A GCP project with permission to inspect and create Worker Pools, Artifact Registry images, IAM bindings, Secret Manager secrets, and logs.
 - A Temporal Cloud Namespace hosted on GCP, or a compatible self-hosted Temporal Service.
+
+### Modal
+
+- Modal enabled for your Temporal Cloud account and Namespace.
+- A Modal account with permission to deploy Apps and create Secrets in an existing environment.
+- A Modal workspace connected to your Temporal Cloud account, or an Account Owner or Global Admin who can connect it.
+- Python 3.10 or later and `uv`.
 
 You do not need to install or configure the AWS CLI, `gcloud`, `tcld`, or the Temporal CLI before you begin. The skill checks what is already available and can help set up the tools and supported login flows needed for the task. If you prefer not to install a CLI, or a login method is unavailable, it can guide you through the corresponding Temporal Cloud UI, AWS console, or Google Cloud console steps instead. It never asks you to paste credentials or secrets into the conversation.
 
@@ -118,6 +131,10 @@ Deploy this .NET Worker to Lambda with a runtime-specific publish.
 Deploy a Go Temporal Worker to a GCP Cloud Run Worker Pool.
 ```
 
+```text
+Deploy a Python Temporal Worker on Modal.
+```
+
 For a new deployment, the skill follows five stages.
 
 ### AWS Lambda
@@ -135,6 +152,14 @@ For a new deployment, the skill follows five stages.
 3. **Build** — author an ordinary long-lived Worker, containerize it, and deploy a dedicated Worker Pool for the build ID.
 4. **Connect** — configure the invoker identity, register the Worker Deployment Version, verify Task Queue bindings, and set the version current.
 5. **Verify and hand back** — run a Workflow, confirm its history and pool logs, inventory every created resource, and offer teardown.
+
+### Modal
+
+1. **Scope** — confirm Python, the Namespace, the Modal workspace and environment, and the resource-naming prefix.
+2. **Access** — verify Modal and Temporal access and pre-release enablement, then present the exact resources for approval.
+3. **Build** — install the Modal Worker package, inspect its current API, author the Worker Function, and deploy one App for the build ID.
+4. **Connect** — connect the Modal workspace if needed, register the Worker Deployment Version, verify Task Queue bindings, and set the version current.
+5. **Verify and hand back** — run a Workflow, confirm its history and the Function call logs, inventory every created resource, and offer teardown.
 
 Nothing is created before you approve the resource list. Troubleshooting and inspection requests skip the deployment walkthrough and begin with read-only diagnostics.
 
@@ -157,6 +182,13 @@ Nothing is created before you approve the resource list. Troubleshooting and ins
 - Cloud Run has no invocation deadline, but scale-in can interrupt Activities; use graceful shutdown and Heartbeats for resumable work.
 - Do not share the Task Queue with an independently managed long-lived fleet.
 - A minimum instance count of zero permits scaling to zero; a nonzero minimum intentionally keeps capacity running.
+
+### Modal
+
+- Modal is pre-release, Temporal Cloud only, and Python only; its Worker package is experimental.
+- Each Function call runs one Worker; every Activity attempt must finish inside the Function timeout.
+- Each build ID deploys as its own Modal App, or pins an App version.
+- The Modal workspace connection belongs to the Temporal Cloud account; disconnecting it affects every Namespace that uses it.
 
 ## Repository guide
 
@@ -189,6 +221,14 @@ Nothing is created before you approve the resource list. Troubleshooting and ins
 | [`references/gcp-cloud-run/versioning.md`](references/gcp-cloud-run/versioning.md) | One Worker Pool per build ID, immutable releases, and rollback |
 | [`references/gcp-cloud-run/observability.md`](references/gcp-cloud-run/observability.md) | Cloud Run OpenTelemetry helpers, Google-built Collector sidecar, Cloud Logging, and provider-specific scaling signals |
 | [`references/gcp-cloud-run/self-hosted.md`](references/gcp-cloud-run/self-hosted.md) | Self-hosted Temporal Service prerequisites and GCP identity configuration |
+| [`references/modal/sdk-python.md`](references/modal/sdk-python.md) | Modal Worker package, API, Function definition, timeouts and defaults, connection configuration, and deployment |
+| [`references/modal/setup.md`](references/modal/setup.md) | End-to-end Modal deployment, API-key and connection hand-offs, registration, verification, and teardown |
+| [`references/modal/iam.md`](references/modal/iam.md) | Modal workspace connection, operator Modal permissions, and Temporal permissions |
+| [`references/modal/constraints.md`](references/modal/constraints.md) | Function-call lifecycle, timeouts, Worker starts, container settings, and mixed-fleet constraints |
+| [`references/modal/diagnostics.md`](references/modal/diagnostics.md) | Task Queue binding, error messages, Validate Connection, and Function call logs |
+| [`references/modal/versioning.md`](references/modal/versioning.md) | One App per build ID, App version pinning, and rollback |
+| [`references/modal/observability.md`](references/modal/observability.md) | Telemetry flush, Function call logs, and Modal-side Worker-start signals |
+| [`references/modal/self-hosted.md`](references/modal/self-hosted.md) | Self-hosted scope for Modal |
 | [`assets/`](assets/) | CloudFormation templates for Temporal invocation roles |
 
 ## Feedback
