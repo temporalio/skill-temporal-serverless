@@ -11,7 +11,7 @@ A connection authorizes Temporal Cloud to call Modal's API on one workspace. It 
 - **Who can connect or disconnect.** An Account Owner or Global Admin, signed in as a user; a service account cannot start a connection. Custom roles cannot grant it during pre-release. Every account role except Metrics Read can view connections.
 - **One person completes it.** The user who starts the connection in the Cloud UI must approve it in Modal and finish it in the same browser. A connection started by one user cannot be completed by another, and an approval link expires if left too long; start again in either case.
 - **How to make it.** In the Cloud UI, **Settings → Connections**, choose **Connect Modal**, or **Connect Workspace** when the account already has one. Sign in to Modal, select the workspace, and approve. This is a browser step only the user can do; the agent cannot complete it.
-- **Workspace ID.** The connected workspace's ID starts with `ac-`. Read it from the Connections page. It is `--workspace-id` when registering with the CLI; the UI's workspace picker sets it.
+- **Workspace ID.** The workspace's ID starts with `ac-`. The user reads it in Modal, under **Settings → Manage workspaces** (https://modal.com/settings/workspaces), next to the workspace name; not from the Temporal Cloud Connections page. It is not a secret, so the user can paste it into the conversation. It is `--workspace-id` when registering with the CLI; the UI's workspace picker sets it.
 - **Expiry.** Modal grants expire. The Connections page shows each connection's state; reconnect the same workspace before it lapses.
 
 ### A grant is per Modal user, not per Temporal account

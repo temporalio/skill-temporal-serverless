@@ -4,7 +4,7 @@ End-to-end: write the Worker Function, create the Worker's secret, deploy the Ap
 
 ## Prerequisites
 
-- **Modal — Pre-release.** On Temporal Cloud, Temporal enables it for an account and its Namespaces on request: the user opens a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) or contacts their account team. Without it, the Cloud UI offers no Modal option and registration fails with `worker controller is disabled in namespace`. Confirm access before creating anything.
+- **Modal — Pre-release.** On Temporal Cloud, Temporal enables it for an account and its Namespaces on request: the user opens a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) or contacts their account team. Whenever you tell the user to check or request access, print the full ticket URL, `https://docs.temporal.io/evaluate/cloud/support#support-ticket`, so they can open it. Without it, the Cloud UI offers no Modal option and registration fails with `worker controller is disabled in namespace`. Confirm access before creating anything.
 - **Self-hosted Temporal Service:** complete `self-hosted.md` first, then follow this guide with the changes it lists. The rest of this guide is written for Temporal Cloud.
 - A Temporal Cloud Namespace that accepts API keys. **Modal is not tied to the Namespace's cloud:** an AWS-hosted or a GCP-hosted Namespace can use it.
 - A Modal workspace connected to the Temporal Cloud account, or an Account Owner or Global Admin who can connect one. → `iam.md`.
@@ -77,13 +77,19 @@ Before preparing the script, run `temporal config list` and record whether `<PRO
 
 The parentheses run each script in a subshell, so the key does not stay in the user's shell afterwards. `temporal config set` has no standard-input option, so the operator's key is also briefly visible in the process list.
 
-Connection hand-off: the user opens **Settings → Connections** in the Cloud UI, connects the Modal workspace as `iam.md` describes, and replies with the workspace ID the page shows, which starts with `ac-`.
+Connection hand-off: a browser step, not a terminal script, so do not write a file for it. Collect the workspace ID before the hand-offs, with the workspace question in Step 1 of `SKILL.md`: the user copies it from Modal at https://modal.com/settings/workspaces (**Settings → Manage workspaces**), and it starts with `ac-`. Give the user these numbered steps:
+
+1. In the Temporal Cloud UI, open **Settings → Connections**.
+2. Under **Modal**, select **Connect Modal**, or **Connect Workspace** if the account already has one.
+3. Sign in to Modal if prompted, select workspace `<WORKSPACE_NAME>` (`<WORKSPACE_ID>`) and environment `<MODAL_ENVIRONMENT>`, and select **Allow access**.
+
+Skip it when the workspace is already connected. → `iam.md`.
 
 **Make the hand-offs impossible to miss.** Write each script to its own file outside the app directory and outside any repository, with every placeholder filled in, such as `<WORK_DIR>/<PREFIX>-worker-key.sh` and `<WORK_DIR>/<PREFIX>-operator-profile.sh`. Neither contains a key. Then end your turn with the user's actions first:
 
 1. One line saying the run is waiting on them.
-2. Each file's absolute path as plain text, Worker hand-off first, with the one command to run it in their own terminal: `bash <ABSOLUTE_PATH>`. Say which key each one asks for. Then the connection step, if it is needed.
-3. What to reply when they finish, including the workspace ID.
+2. Each file's absolute path as plain text, Worker hand-off first, with the one command to run it in their own terminal: `bash <ABSOLUTE_PATH>`. Say which key each one asks for. Then the connection hand-off's numbered steps, if it is needed.
+3. The exact reply to send when they finish, as a line they can copy, such as `done: worker key, operator profile, Modal connected`. If the workspace ID is still unknown, include it in that line, `workspace ac-…`, and say where to find it: Modal, **Settings → Manage workspaces**, https://modal.com/settings/workspaces.
 
 Put status, checklists, and notes after that. Whenever the run is still blocked on a hand-off, repeat these steps in full. When the user replies, verify rather than trusting the reply, without reading either key back:
 
@@ -132,7 +138,7 @@ Deploy each build ID as its own App; never redeploy a new build into an App a li
 
 ## Step 3: Connect the Modal workspace
 
-Complete the [connection hand-off](#hand-off-the-api-keys-and-the-connection) if the workspace is not already connected, and record the workspace ID.
+Complete the [connection hand-off](#hand-off-the-api-keys-and-the-connection) if the workspace is not already connected. Use the workspace ID the user copied from Modal.
 
 ## Step 4: Register the Worker Deployment Version
 
@@ -159,7 +165,7 @@ temporal --profile <PROFILE> worker deployment version compute-config modal-func
 | `--app-name` | The deployed Modal App. |
 | `--function-name` | The Worker Function in that App. |
 | `--environment` | The Modal environment the App is deployed in. |
-| `--workspace-id` | The connected workspace, `ac-…`. Required on Temporal Cloud. |
+| `--workspace-id` | The connected workspace, `ac-…`, from Modal at https://modal.com/settings/workspaces. Required on Temporal Cloud. |
 | `--app-version` | Optional. Pins a deployed App version; omit it, or pass `0`, to use the App's current deployment. → `versioning.md` |
 
 The scaler flags (`--scale-up-*`, `--suppress-*`, `--max-worker-lifetime-ms`, `--metrics-poll-interval-ms`) are optional; each one left unset keeps the server default. Do not pass them unless the user asks to tune Worker starts. → `constraints.md`.
