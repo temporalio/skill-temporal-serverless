@@ -24,14 +24,23 @@ These come from the WCI's Activities, from `ValidateSpec`, or from the CLI:
 
 | Message contains | Cause | Fix |
 |---|---|---|
-| `worker controller is disabled in namespace` | Modal is not enabled for this Namespace. | Pre-release access is enabled per account and Namespace by Temporal; ask the account team or open a support ticket. → `setup.md` Prerequisites. |
+| `worker controller is disabled in namespace` | Modal is not enabled for this Namespace. | On Temporal Cloud, pre-release access is enabled per account and Namespace by Temporal: the user opens a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) or asks their account team. Self-hosted: enable `modal-function` in dynamic config (`self-hosted.md`). |
 | `no Modal credentials are available for workspace` | The account has no connection to that workspace, or `workspace_id` names another workspace. | Check **Settings → Connections**; connect it, or correct `--workspace-id`. → `iam.md`. |
 | `requires "workspace_id"` | The version was registered without a workspace. | Re-register, or update the compute configuration, with `--workspace-id`. |
-| `could not load the Modal credentials for this workspace` | Temporal could not read the stored grant. This is Temporal's side, not the user's configuration. | Retry later; if it persists, contact Temporal support with the Namespace, deployment name, and build ID. |
+| `could not load the Modal credentials for this workspace` | Temporal could not read the stored grant. This is Temporal's side, not the user's configuration. | Retry later; if it persists, the user opens a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) with the Namespace, deployment name, and build ID. |
 | `failed to look up Modal Function` | The App is not deployed in that environment, was stopped, or the App, Function, or environment name is wrong. | Compare against `modal app list --env <MODAL_ENVIRONMENT>`, and redeploy or correct the names. |
 | `failed to spawn Modal Function` | Modal refused the call. | Read the wrapped error. An authentication error means the grant was revoked in Modal or expired: reconnect the workspace. Otherwise check the App's state in Modal. |
 
-After reconnecting, run Validate Connection. The WCI rereads a grant when Modal rejects it, but repeated rejections pause rereads for a cooldown; Validate Connection reads the current grant and lifts that pause, so the next Worker start uses the new grant.
+After reconnecting, run Validate Connection. The WCI rechecks for a newer grant on the first call after its cached one is an hour old, and rereads it when Modal rejects it, but repeated rejections pause rereads for a cooldown; Validate Connection reads the current grant and lifts that pause, so the next Worker start uses the new grant.
+
+## Compare the configuration with Modal
+
+```bash
+temporal --profile <PROFILE> worker deployment version compute-config describe \
+  --namespace <NS> --deployment-name <DEPLOYMENT_NAME> --build-id <BUILD_ID>
+```
+
+Compare the App name, Function name, environment, and workspace ID with Modal. An App or secret in another environment does not satisfy it. A **Connected** badge in the Cloud UI does not prove a Worker processed a Task; the Function's call history in Modal does.
 
 ## Read the call logs
 
@@ -41,6 +50,8 @@ uv --directory <APP_DIR> run modal app logs <APP_NAME> --env <MODAL_ENVIRONMENT>
 
 Or open the App's Function in the Modal dashboard and select the call. Match a call to Temporal through the Worker identity `<Modal Function Call ID>@<Modal container ID>` in the Workflow history. A call that fails before the Worker logs its start usually means:
 
+- the Function takes required arguments, or does not call `run_worker` from an async entry point;
+- the image lacks a Workflow or Activity module, or the Worker does not register the Workflow or Activity type the Task needs;
 - the secret is missing from the Function's environment, or a key name is wrong;
 - the image lacks `temporalio-modal-function-worker`, or it is installed outside `temporalio`'s environment;
 - the endpoint is wrong, or the Namespace does not accept API keys.
@@ -55,8 +66,9 @@ The `WorkerDeploymentVersion` in the Worker code must match the registered versi
 
 - **The Function times out.** `modal_function_timeout` must equal `@app.function(timeout=...)`, and an Activity attempt must fit inside it. → `constraints.md`.
 - **Activities are cut off at the end of each call.** Polling stops `shutdown_deadline_buffer` before the budget ends, and in-flight Activities get `graceful_shutdown_timeout`. Tune them with the Function timeout, and Heartbeat long Activities. → `constraints.md`.
-- **Calls queue in Modal.** `max_containers` caps concurrent Workers; calls beyond it wait.
+- **Calls queue in Modal.** `max_containers` and workspace limits cap concurrent Workers; calls beyond them wait as pending inputs. Do not enable concurrent inputs as a workaround.
+- **Pinned Workflows stay on their version.** Changing the current version does not move them, so their version's App must stay deployed. A redeploy that changed or removed its Function stalls them: restore the original Function and code. → `versioning.md`.
 
 ## Rule out a Modal-side cause
 
-Check Modal's status page and the workspace's usage limits before changing configuration. A failure that reproduces no matter what you change on the Modal side, such as the Temporal-side credential error above, is not fixed by editing the App.
+Check Modal's status page and the workspace's usage limits before changing configuration. If the cause is on Temporal's side, or the user is blocked on pre-release access, have them open a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket); Temporal Cloud support is for customers with paid support, and others can ask in the Temporal Community Forum or Slack. A failure that reproduces no matter what you change on the Modal side, such as the Temporal-side credential error above, is not fixed by editing the App.

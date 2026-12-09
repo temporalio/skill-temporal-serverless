@@ -2,6 +2,8 @@
 
 Modal has no IAM role or service account for Temporal to assume. **Temporal Cloud reaches Modal through an OAuth connection between the Temporal Cloud account and a Modal workspace.** The Worker reaches Temporal with its own API key, stored in a Modal Secret. These are separate: the connection lets Temporal look up and spawn the Function; the API key lets the Worker poll.
 
+A self-hosted Temporal Service has no workspace connection: it uses one Modal API token from the server's environment. → `self-hosted.md`.
+
 ## The Modal workspace connection
 
 A connection authorizes Temporal Cloud to call Modal's API on one workspace. It belongs to the **Temporal Cloud account**, not to a Namespace: every Namespace in the account can use every workspace the account has connected. A Worker Deployment Version selects one with its `workspace_id`.

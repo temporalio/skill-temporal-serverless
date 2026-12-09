@@ -4,8 +4,8 @@ End-to-end: write the Worker Function, create the Worker's secret, deploy the Ap
 
 ## Prerequisites
 
-- **Modal — Pre-release.** Temporal enables it for an account and its Namespaces on request, through the account team or a support ticket. Without it, the Cloud UI offers no Modal option and registration fails with `worker controller is disabled in namespace`. Confirm access before creating anything.
-- **Temporal Cloud only.** Self-hosted Temporal is not covered for Modal; see `self-hosted.md`.
+- **Modal — Pre-release.** On Temporal Cloud, Temporal enables it for an account and its Namespaces on request: the user opens a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) or contacts their account team. Without it, the Cloud UI offers no Modal option and registration fails with `worker controller is disabled in namespace`. Confirm access before creating anything.
+- **Self-hosted Temporal Service:** complete `self-hosted.md` first, then follow this guide with the changes it lists. The rest of this guide is written for Temporal Cloud.
 - A Temporal Cloud Namespace that accepts API keys. **Modal is not tied to the Namespace's cloud:** an AWS-hosted or a GCP-hosted Namespace can use it.
 - A Modal workspace connected to the Temporal Cloud account, or an Account Owner or Global Admin who can connect one. → `iam.md`.
 - A Modal account with permission to deploy Apps and create Secrets in an existing environment. → `iam.md`.
@@ -136,7 +136,7 @@ Complete the [connection hand-off](#hand-off-the-api-keys-and-the-connection) if
 
 ## Step 4: Register the Worker Deployment Version
 
-**Through the Cloud UI:** **Workers → Create Worker Deployment**. Enter the deployment name and build ID; choose **Modal** as the compute provider; enter the App name, Function name, and environment; select the connected workspace under **Access**; and save. The UI sets the first version current.
+**Through the Cloud UI:** **Workers → Create Worker Deployment**. Enter the deployment name and build ID; choose **Modal** under **Compute**; enter the App name, Function name, and environment; select the connected workspace under **Access → Modal Workspace**; and save. Saving validates the configuration and sets the first version current. Then run **Actions → Validate Connection** on the version. → `diagnostics.md`.
 
 **Through the CLI:**
 
@@ -177,7 +177,7 @@ If it reports the version as not found, **the create was rejected**, even if the
 
 ### Checkpoint: verify registration
 
-Creating the version starts its WCI, which spawns one Function call so the Worker can bind its Task Queues. Before setting the version current, run the binding check:
+Creating the version starts its WCI, which spawns one Function call so the Worker can bind its Task Queues. Before setting the version current, run the binding check. Do not bypass it with `--ignore-missing-task-queues` or `--allow-no-pollers` on `set-current-version`:
 
 ```bash
 temporal --profile <PROFILE> worker deployment describe-version \

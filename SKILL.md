@@ -25,7 +25,7 @@ Not covered here:
 |---|---|---|---|
 | AWS | Lambda | Supported — Public Preview, open to all Temporal Cloud customers | `references/aws-lambda/` |
 | GCP | Cloud Run | Supported — Public Preview, open to all Temporal Cloud customers | `references/gcp-cloud-run/` |
-| Modal | Modal Functions | Supported — Pre-release, Temporal Cloud only, enabled on request | `references/modal/` |
+| Modal | Modal Functions | Supported — Pre-release; on Temporal Cloud, enabled on request | `references/modal/` |
 
 Only a provider marked Supported is covered. If a request names another, say it is not supported and stop; do not adapt a supported provider's material to it. **Never let the provider be an unstated assumption:** when the request does not name one, it is settled in step 1, derived from the Namespace or asked, and stated to the user, not silently defaulted.
 
@@ -121,7 +121,7 @@ Where the harness has a todo list, use it *in addition to* the printed checklist
 
    **Derive the compute provider from the Namespace's cloud provider.** An AWS-hosted Namespace uses AWS Lambda; a GCP-hosted Namespace uses GCP Cloud Run. State the derived provider with the Namespace choice, and if the request names a provider, check that it matches. When `tcld` cannot be used, the Namespace's region settles it: `aws-us-east-1` is AWS, `gcp-us-central1` is GCP. Ask the provider as a structured question only for a self-hosted Temporal Service, where either is possible; carry each option's status from the support table in its description, and note that Activity duration can decide it, because Lambda caps an invocation at 15 minutes and Cloud Run does not.
 
-   **Modal is the exception: it is not tied to the Namespace's cloud.** Use it only when the request names Modal; any Namespace that accepts API keys qualifies, on either cloud. Modal is Temporal Cloud only and Python only, and in pre-release, so confirm the user has access before going further (`references/modal/setup.md`).
+   **Modal is the exception: it is not tied to the Namespace's cloud.** Use it only when the request names Modal; any Namespace that accepts API keys qualifies, on either cloud. Modal is Python only and in pre-release. On Temporal Cloud, confirm the user has access before going further; if they do not, they open a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) or contact their account team (`references/modal/setup.md`). On a self-hosted Temporal Service, it needs the server enablement in `references/modal/self-hosted.md`.
 
    **Any `tcld` call can start a browser sign-in when its session has expired**, including a read-only one. Tell the user before the first `tcld` call, so a login is never a silent side effect of discovery. If you do not know whether the session is valid, ask the user to run `tcld login` in their own terminal first. If a `tcld` call stalls without output, stop it and ask the user to log in rather than waiting.
 
@@ -224,7 +224,7 @@ Steps 3 and 5 need no API key: write and build the image, and apply Step 5's Ter
 
 ### Modal: steps 3–8
 
-Step 3 needs no API key: write the Worker while the user runs the hand-offs. Step 4 waits for the Worker's secret, and Step 6 for the operator's profile and the workspace connection. Deliver the hand-offs as `references/modal/setup.md` describes: end the turn with the user's actions first, and repeat them in full while the run is blocked on them.
+On a self-hosted Temporal Service, complete `references/modal/self-hosted.md` first: it has no workspace connection, so skip step 5 and omit `--workspace-id`. Step 3 needs no API key: write the Worker while the user runs the hand-offs. Step 4 waits for the Worker's secret, and Step 6 for the operator's profile and the workspace connection. Deliver the hand-offs as `references/modal/setup.md` describes: end the turn with the user's actions first, and repeat them in full while the run is blocked on them.
 
 3. **Author the Worker.** Install `temporalio-modal-function-worker`, pinned, and read its installed API before writing code. Write one top-level Modal Function that calls `run_worker` with the Function's own timeout, set the required Worker Versioning behavior, and make the deployment name and build ID match the version to be registered. → `references/modal/sdk-python.md`.
 
@@ -401,7 +401,7 @@ Most questions need 2–3 reference files.
 | Update, publish a new build, pin an App version, or roll back. | `references/modal/versioning.md` |
 | Worker not starting, Workflows not progressing, or registration rejected. | `references/wci.md` + `references/modal/diagnostics.md` |
 | Logs, telemetry flush, or Worker-start signals. | `references/modal/observability.md` + `references/modal/sdk-python.md` |
-| Self-hosted Temporal Service. | `references/modal/self-hosted.md` |
+| Self-hosted Temporal Service, dynamic config, or the server's Modal API token. | `references/modal/self-hosted.md` + `references/modal/setup.md` |
 
 ## Out of Scope
 

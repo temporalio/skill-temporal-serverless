@@ -10,7 +10,7 @@ It also supports GCP Cloud Run Worker Pools through a separate pool-based path, 
 > [!NOTE]
 > Temporal Serverless Workers on AWS Lambda are in Public Preview and are available to all Temporal Cloud customers without an access request.
 > GCP Cloud Run is also in Public Preview and available without an access request.
-> Modal is in pre-release for Temporal Cloud: Temporal enables it on request, through your account team or a support ticket.
+> Modal is in pre-release. On Temporal Cloud, Temporal enables it on request: open a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) or contact your account team. A self-hosted Temporal Service can enable it with a Modal API token.
 
 ## What the skill can do
 
@@ -36,7 +36,7 @@ It also supports GCP Cloud Run Worker Pools through a separate pool-based path, 
 | Area | Supported |
 |---|---|
 | Compute | AWS Lambda and GCP Cloud Run — Public Preview; Modal — Pre-release |
-| Temporal | Temporal Cloud and self-hosted Temporal Service; Modal is Temporal Cloud only |
+| Temporal | Temporal Cloud and self-hosted Temporal Service |
 | SDKs | Go, Python, TypeScript, Java, .NET; Modal is Python only |
 | Other compute providers | Not currently supported by this skill |
 
@@ -62,9 +62,9 @@ Before starting, make sure you can sign in to the accounts for the compute provi
 
 ### Modal
 
-- Modal enabled for your Temporal Cloud account and Namespace.
+- Modal enabled for your Temporal Cloud account and Namespace, or a self-hosted Temporal Service with a Modal API token.
 - A Modal account with permission to deploy Apps and create Secrets in an existing environment.
-- A Modal workspace connected to your Temporal Cloud account, or an Account Owner or Global Admin who can connect it.
+- On Temporal Cloud, a Modal workspace connected to your account, or an Account Owner or Global Admin who can connect it.
 - Python 3.10 or later and `uv`.
 
 You do not need to install or configure the AWS CLI, `gcloud`, `tcld`, or the Temporal CLI before you begin. The skill checks what is already available and can help set up the tools and supported login flows needed for the task. If you prefer not to install a CLI, or a login method is unavailable, it can guide you through the corresponding Temporal Cloud UI, AWS console, or Google Cloud console steps instead. It never asks you to paste credentials or secrets into the conversation.
@@ -185,10 +185,11 @@ Nothing is created before you approve the resource list. Troubleshooting and ins
 
 ### Modal
 
-- Modal is pre-release, Temporal Cloud only, and Python only; its Worker package is experimental.
+- Modal is pre-release and Python only; its Worker package is experimental.
 - Each Function call runs one Worker; every Activity attempt must finish inside the Function timeout.
 - Each build ID deploys as its own Modal App, or pins an App version.
-- The Modal workspace connection belongs to the Temporal Cloud account; disconnecting it affects every Namespace that uses it.
+- On Temporal Cloud, the Modal workspace connection belongs to the account; disconnecting it affects every Namespace that uses it.
+- Modal Workers can add capacity to a fixed-size long-lived fleet on the same Task Queue; do not autoscale that fleet.
 
 ## Repository guide
 
@@ -228,7 +229,7 @@ Nothing is created before you approve the resource list. Troubleshooting and ins
 | [`references/modal/diagnostics.md`](references/modal/diagnostics.md) | Task Queue binding, error messages, Validate Connection, and Function call logs |
 | [`references/modal/versioning.md`](references/modal/versioning.md) | One App per build ID, App version pinning, and rollback |
 | [`references/modal/observability.md`](references/modal/observability.md) | Telemetry flush, Function call logs, and Modal-side Worker-start signals |
-| [`references/modal/self-hosted.md`](references/modal/self-hosted.md) | Self-hosted scope for Modal |
+| [`references/modal/self-hosted.md`](references/modal/self-hosted.md) | Self-hosted Temporal Service enablement and Modal API token |
 | [`assets/`](assets/) | CloudFormation templates for Temporal invocation roles |
 
 ## Feedback

@@ -9,7 +9,7 @@
 
 **GCP Cloud Run — Public Preview.** Open to all Temporal Cloud customers with a GCP-hosted Namespace. There is no access request, support ticket, or manual toggle to enable: select GCP Cloud Run as the compute provider and proceed. Never route a user to support to "get access" for Cloud Run either.
 
-**Modal — Pre-release.** Temporal Cloud only, Python SDK only. Temporal enables it for an account and its Namespaces on request, through the account team or a support ticket; follow the prerequisites in `modal/setup.md` rather than inferring access from this overview.
+**Modal — Pre-release.** Python SDK only. On Temporal Cloud, Temporal enables it for an account and its Namespaces on request: the user opens a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) or contacts their account team. A self-hosted Temporal Service enables it in dynamic config with a Modal API token (`modal/self-hosted.md`). Follow the prerequisites in `modal/setup.md` rather than inferring access from this overview.
 
 These are the compute providers this skill supports. Do not adapt one provider's material to another provider. For provider-specific execution models, scaling behavior, lifecycle, and limits, read [AWS Lambda constraints](aws-lambda/constraints.md), [GCP Cloud Run constraints](gcp-cloud-run/constraints.md), or [Modal constraints](modal/constraints.md).
 

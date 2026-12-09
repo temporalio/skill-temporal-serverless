@@ -18,7 +18,12 @@ The WCI starts Workers; it never stops one. For the shared WCI lifecycle, inputs
 2. The WCI looks up the configured App, Function, and environment in the connected Modal workspace and spawns a call. It does not wait for the call to finish.
 3. The Worker connects to Temporal, polls the Task Queue, and processes Tasks until its budget runs out.
 
-Modal uses the `no-sync` scaler. Its settings — backlog threshold, cooloff between Worker starts, how often a new Worker starts while a backlog persists, and how often metrics are checked — are optional flags on the compute configuration; each one left unset keeps the server default. Read `temporal worker deployment version compute-config modal-function create --help` for the installed CLI's flags and defaults before setting any.
+Each scale-out requests one Function call. Modal uses the `no-sync` scaler. Its settings — backlog threshold, cooloff between Worker starts, how often a new Worker starts while a backlog persists, and how often metrics are checked — are optional flags on the compute configuration; each one left unset keeps the server default. Read `temporal worker deployment version compute-config modal-function create --help` for the installed CLI's flags and defaults before setting any.
+
+- **`--max-worker-lifetime-ms` is not the Function timeout.** It sets how often the scaler requests another call while a backlog remains; it never stops a running Worker. Change the Function timeout in the code.
+- **Rate-limited Task Queues.** When a queue's dispatch rate stays flat while Tasks wait, more Workers do not help. Set `--scale-up-dispatch-rate-epsilon 0.05` with `compute-config modal-function update` so the scaler pauses demand-driven starts. An update replaces every scaler setting, so pass the others you want to keep, and `--scaling-group` if the group is not `default`.
+
+**Scale-in is the end of the call.** A Worker keeps polling until its budget runs out, even on an empty Task Queue, so Modal sees the call as busy until then. `scaledown_window` applies only after the call returns.
 
 ## Timing and Activity limits
 
@@ -46,21 +51,27 @@ Workflow duration is not bounded: a Workflow spans as many Function calls as it 
 
 ## Eager Activities are always disabled
 
-The integration disables eager Activity execution: a Worker that exits at the end of its call cannot hold a connection for eager dispatch. Do not suggest it as an optimization.
+The integration sets `disable_eager_activity_execution` to `True`, and `configure` cannot turn it back on.
 
 ## Container settings
 
 Modal's [scaling settings](https://modal.com/docs/guide/scale) on `@app.function` still apply to the Worker Function and interact with the WCI's starts:
 
-- **`max_containers`** caps concurrent Workers; calls beyond it wait in Modal's queue.
-- **`min_containers`** and **`buffer_containers`** keep warm containers, which shortens Worker start time and costs money while idle.
-- **`scaledown_window`** controls how long an idle container stays warm between calls.
-- **`gpu`** requests the accelerator the Activities need.
+- **`max_containers`** caps concurrent Workers; calls beyond it wait in Modal's queue. Workspace limits can cap it further.
+- **`min_containers`** keeps containers warm, including between calls; **`buffer_containers`** keeps spare ones ready while the Function is active. Both shorten Worker start time and cost money while idle.
+- **`scaledown_window`** is the longest an idle container stays warm after a call; Modal can remove it sooner. Without `min_containers`, the pool scales to zero.
+- **`gpu`** requests the accelerator the Activities need; install the libraries they need in the image.
+
+Do not enable concurrent inputs to work around `max_containers`: one call owns one client and Worker.
 
 ## One App per Worker Deployment Version
 
 **The compute configuration names an App, Function, environment, and workspace.** Unless it pins `--app-version`, Temporal spawns whichever deployment of the App is current. Redeploying the App under the same name changes the code under every version that points at it. Deploy each build as its own App, or pin the App version. → `versioning.md`.
 
-## Do not share a Task Queue with dynamically scaled long-lived Workers
+## Sharing a Task Queue with long-lived Workers
 
-Modal Workers start only on sync match failures and backlog, so on a shared Task Queue they act as spillover for long-lived Workers. Do not enable dynamic scaling on the long-lived side: the two groups cannot coordinate, and both scale for the same Tasks.
+Modal Workers can add capacity to a Task Queue that a fixed-size fleet of long-lived Workers serves: Temporal starts them only when the fleet cannot keep up. **Keep the long-lived fleet at a fixed size**, so the WCI is the only scaler responding to demand on that queue.
+
+## High availability
+
+Modal failover behavior is unverified during pre-release. Do not promise the user a failover outcome for Modal Workers.
