@@ -197,4 +197,4 @@ Feedback is welcome in the [Temporal Community Slack](https://t.mp/slack), in th
 
 ## Contributing
 
-Before opening a pull request, read [`CONTRIBUTING.md`](CONTRIBUTING.md). It covers how to write instructions the agent can rely on, safety rules for setup and teardown, how to validate SDK guides, and what adding a compute provider involves. It ends with a checklist to run before requesting review.
+See the [contribution guide](CONTRIBUTING.md) for how to make and test a change, and [`AGENTS.md`](AGENTS.md) for the rules for writing the skill.
