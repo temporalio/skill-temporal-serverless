@@ -1,6 +1,6 @@
 # Modal — execution-model constraints
 
-Consequences of Modal's execution model: **Temporal spawns a Modal Function call when a Task needs a Worker, and the Worker runs for the life of that one call.** It is invocation-based like AWS Lambda, not pool-based like Cloud Run. For concepts shared across compute providers, see [Serverless Workers — Concepts](../concepts.md).
+Consequences of Modal's execution model: **Temporal spawns a Modal Function call when a Task needs a Worker, and the Worker runs for the life of that one call.** For concepts shared across compute providers, see [Serverless Workers — Concepts](../concepts.md).
 
 ## Worker lifetime is one Function call
 
@@ -39,7 +39,7 @@ The integration splits that timeout like this:
 
 ### Tuning for long-running Activities
 
-Set these together, as on Lambda:
+Set these together:
 
 - **`graceful_shutdown_timeout` > the longest Activity attempt** that should finish after polling stops.
 - **`shutdown_deadline_buffer` > `graceful_shutdown_timeout` + shutdown hook time.** The default derivation already does this; set it explicitly only for longer hooks.
