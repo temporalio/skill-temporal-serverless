@@ -135,7 +135,7 @@ See the selected SDK reference's **Build and package** section.
 
 **Operator CLI config does not reach the function.** All three CLI mechanisms above — exported `TEMPORAL_*` variables, `--profile`, and `--env` — configure the `temporal` CLI on the operator's machine only. The function reads its own environment, set by the `--environment` block below (or a secret store). A user with a working `--env prod` or `--profile prod` still needs every value written into that block; nothing is inherited. Treat their CLI configuration as the *source* of the values, not a substitute for setting them.
 
-**Resolve the values before building the block, and check they are not empty.** The heredoc below expands shell variables, which hold values only under the env-var mechanism. Under `--env` or `--profile` they are unset, and an unset variable expands to an empty string: the JSON stays valid, `create-function` succeeds, and the function deploys with `"TEMPORAL_ADDRESS":""` — failing at first invocation with a connection error that looks nothing like its cause. Populate them from whichever mechanism the user actually has (`temporal env get --env prod`, `temporal config get --prop address`), then guard:
+**Resolve the values before building the block, and check they are not empty.** The command below expands shell variables, which hold values only under the env-var mechanism. Under `--env` or `--profile` they are unset, and an unset variable expands to an empty string: the JSON stays valid, `create-function` succeeds, and the function deploys with `"TEMPORAL_ADDRESS":""` — failing at first invocation with a connection error that looks nothing like its cause. Populate them from whichever mechanism the user actually has (`temporal env get --env prod`, `temporal config get --prop address`), then guard:
 
 ```bash
 : "${TEMPORAL_ADDRESS:?resolve this before deploying}"
@@ -143,18 +143,15 @@ See the selected SDK reference's **Build and package** section.
 : "${TEMPORAL_API_KEY:?resolve this before deploying}"
 ```
 
-**Pass the API key through a file or shell variable, not inline in the shell history.** Building the `--environment` block inline puts the API key into shell history and into any command echo. Reference it from the environment and pass the block via a file instead:
+**Keep the API key out of commands, files, and output.** Pipe the block in from shell variables, and print only the ARN. Without `--query`, `create-function` echoes every environment variable back:
 
 ```bash
-cat > /tmp/lambda-env.json <<EOF
-{"Variables":{"HOME":"/tmp",
-  "TEMPORAL_ADDRESS":"${TEMPORAL_ADDRESS}",
-  "TEMPORAL_NAMESPACE":"${TEMPORAL_NAMESPACE}",
-  "TEMPORAL_API_KEY":"${TEMPORAL_API_KEY}"}}
-EOF
-aws lambda create-function ... --environment file:///tmp/lambda-env.json
-rm /tmp/lambda-env.json
+printf '{"Variables":{"HOME":"/tmp","TEMPORAL_ADDRESS":"%s","TEMPORAL_NAMESPACE":"%s","TEMPORAL_API_KEY":"%s"}}' \
+  "$TEMPORAL_ADDRESS" "$TEMPORAL_NAMESPACE" "$TEMPORAL_API_KEY" \
+  | aws lambda create-function ... --environment file:///dev/stdin --query FunctionArn --output text
 ```
+
+Add `--query FunctionArn --output text` to every command that returns the function's configuration: `update-function-code`, `update-function-configuration`, and `publish-version`.
 
 This is still a plaintext env var on the function — acceptable for a development walkthrough only, and only if you say so explicitly. See "Environment variables" below for the production pattern.
 

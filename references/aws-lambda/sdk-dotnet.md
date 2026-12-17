@@ -176,6 +176,7 @@ Keep the native-library check before zipping. `--self-contained false` is correc
 ## Deploy the Lambda function
 
 ```bash
+# Pipe the environment block in (setup.md, Step 2); never type the key here.
 aws lambda create-function \
   --function-name my-temporal-worker \
   --runtime dotnet8 \
@@ -185,7 +186,8 @@ aws lambda create-function \
   --zip-file fileb://function.zip \
   --timeout 600 \
   --memory-size 256 \
-  --environment file:///tmp/lambda-env.json
+  --environment file:///dev/stdin \
+  --query FunctionArn --output text
 ```
 
 **The environment block for .NET must include `SSL_CERT_FILE`**, in addition to the usual `TEMPORAL_*` variables:
