@@ -4,7 +4,7 @@ Use this reference for the Modal Worker package, API inspection, the Function de
 
 ## Install and scaffold
 
-The Worker runs through the separate package [`temporalio-modal-function-worker`](https://pypi.org/project/temporalio-modal-function-worker/), imported as `temporalio.worker_integrations.modal.function`. It requires Python 3.10 or later, `temporalio>=1.34.0,<2`, and `modal>=1.0,<2`, and installs both if they are missing. It is experimental; pin the exact version. Scaffold the project in step 1 of `SKILL.md`, before the first `modal` command: the Modal CLI, including the preflight and the Worker hand-off, runs from this project as `uv --directory <APP_DIR> run modal`.
+The Worker runs through the separate package [`temporalio-modal-function-worker`](https://pypi.org/project/temporalio-modal-function-worker/), imported as `temporalio.worker_integrations.modal.function`. It requires Python 3.10 or later, `temporalio>=1.34.0,<2`, and `modal>=1.0,<2`, and installs both if they are missing. It is experimental; pin the exact version. Scaffold the project during scoping (`setup.md`, Scope and approval), before the first `modal` command: the Modal CLI, including the preflight and the Worker hand-off, runs from this project as `uv --directory <APP_DIR> run modal`.
 
 ```bash
 uv init --python 3.12 <APP_DIR>
