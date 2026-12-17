@@ -20,12 +20,14 @@ The selected SDK reference links its maintained sample project.
 
 Steps 4–6 and the CLI troubleshooting paths use the `temporal` CLI. Install it and authenticate it to the target Temporal Service before those steps, or commands default to `localhost:7233` and fail against Temporal Cloud. The serverless `worker deployment create-version` subcommand and its `--aws-lambda-*` flags also require a recent CLI build — see "Check the CLI version" in Step 4.
 
-**Authenticate to Temporal Cloud (API key).** Export environment variables (the CLI and the serverless Worker packages both read these):
+**Authenticate to Temporal Cloud (API key).** Never type the key into a command or ask for it in the conversation. The user enters it at a hidden prompt (`read -rs`) in their own terminal.
+
+Export environment variables (the CLI and the serverless Worker packages both read these):
 
 ```bash
 export TEMPORAL_ADDRESS="<namespace_id>.<account_id>.tmprl.cloud:7233"
 export TEMPORAL_NAMESPACE="<namespace_id>.<account_id>"
-export TEMPORAL_API_KEY="<your-api-key>"
+IFS= read -rs TEMPORAL_API_KEY && export TEMPORAL_API_KEY
 ```
 
 or configure a profile and pass `--profile prod` on each command:
@@ -33,7 +35,7 @@ or configure a profile and pass `--profile prod` on each command:
 ```bash
 temporal --profile prod config set --prop address --value "<namespace_id>.<account_id>.tmprl.cloud:7233"
 temporal --profile prod config set --prop namespace --value "<namespace_id>.<account_id>"
-temporal --profile prod config set --prop api_key --value "<your-api-key>"
+(IFS= read -rs key && temporal --profile prod config set --prop api_key --value "$key")
 ```
 
 or configure an environment and pass `--env prod` (or set `TEMPORAL_ENV`):
@@ -41,8 +43,10 @@ or configure an environment and pass `--env prod` (or set `TEMPORAL_ENV`):
 ```bash
 temporal env set --env prod --key address --value "<namespace_id>.<account_id>.tmprl.cloud:7233"
 temporal env set --env prod --key namespace --value "<namespace_id>.<account_id>"
-temporal env set --env prod --key api-key --value "<your-api-key>"
+(IFS= read -rs key && temporal env set --env prod --key api-key --value "$key")
 ```
+
+The parentheses keep `key` out of the user's shell. `temporal` has no standard-input option, so the key is briefly visible in the process list; on a shared machine, say so.
 
 **Do not assume which of the three a user has, and do not migrate them.** `--env` (YAML, `temporal env`) is the long-standing mechanism; `--profile` (TOML, `temporal config`) is newer and the CLI still marks it EXPERIMENTAL. Both are supported — work with whichever is already configured. Read the existing values rather than asking the user to re-enter them:
 
@@ -84,7 +88,7 @@ Two `tcld` mechanics worth knowing before you run it in an agent shell:
 ```bash
 export TEMPORAL_ADDRESS="<namespace_id>.<account_id>.tmprl.cloud:7233"
 export TEMPORAL_NAMESPACE="<namespace_id>.<account_id>"
-export TEMPORAL_API_KEY="<created in the Cloud UI>"
+IFS= read -rs TEMPORAL_API_KEY && export TEMPORAL_API_KEY   # paste the key created in the Cloud UI
 ```
 
 Have the user create the key in the Cloud UI, signing in however they normally do, and confirm the address against the endpoint shown on the Namespace page — some Namespaces have regional endpoints that do not follow the pattern above. Never ask them to paste the key into the conversation.
