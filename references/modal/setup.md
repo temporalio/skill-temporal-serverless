@@ -5,31 +5,32 @@ End-to-end: write the Worker Function, create the Worker's secret, deploy the Ap
 ## Prerequisites
 
 - **Modal — Pre-release.** On Temporal Cloud, Temporal enables it for an account and its Namespaces on request: the user opens a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) or contacts their account team. Whenever you tell the user to check or request access, print the full ticket URL, `https://docs.temporal.io/evaluate/cloud/support#support-ticket`, so they can open it. Without it, the Cloud UI offers no Modal option and registration fails with `worker controller is disabled in namespace`. Confirm access before creating anything.
-- **Self-hosted Temporal Service:** complete `self-hosted.md` first, then follow this guide with the changes it lists. The rest of this guide is written for Temporal Cloud.
-- A Temporal Cloud Namespace that accepts API keys. **Modal is not tied to the Namespace's cloud:** an AWS-hosted or a GCP-hosted Namespace can use it.
+- **Temporal Cloud only.** No self-hosted Temporal Service release supports Modal yet. → `self-hosted.md`.
+- A Temporal Cloud Namespace. **Modal is not tied to the Namespace's cloud:** an AWS-hosted or a GCP-hosted Namespace can use it, with API-key or mTLS authentication.
 - A Modal workspace connected to the Temporal Cloud account, or an Account Owner or Global Admin who can connect one. → `iam.md`.
 - A Modal account with permission to deploy Apps and create Secrets in an existing environment. → `iam.md`.
-- Python 3.10 or later and [`uv`](https://docs.astral.sh/uv/). The Modal CLI runs from the project's environment as `uv run modal`.
+- Python 3.10 or later and [`uv`](https://docs.astral.sh/uv/). The Modal CLI runs from the project's environment as `uv --directory <APP_DIR> run modal`, so scaffold `<APP_DIR>` before the first `modal` command, in step 1 of `SKILL.md` (`sdk-python.md`, Install and scaffold).
 - Temporal CLI v1.10.0 or later, which adds `temporal worker deployment version compute-config modal-function`. Check `temporal --version`, and read `--help` for each command before using its flags.
-- Two Temporal Cloud API keys that can access the target Namespace, one for each consumer. The **Worker's key** lives only in the Modal Secret. The **operator's key** lives only in the operator's Temporal CLI profile. Both need the Namespace's Write permission, because polling Task Queues and changing Worker Deployment routing are both Write operations; separate keys let each be rotated or revoked without breaking the other. **The user creates both keys**, in the Cloud UI under **Settings → API Keys** or by running `tcld apikey create --name <NAME> --duration <DURATION>` in their own terminal. Never run `tcld apikey create` from the agent's shell: it prints the new key. For a shared or long-lived Worker, give the Worker's key to a service account scoped to this Namespace; an account administrator creates one with `tcld service-account create-scoped --name <NAME> --namespace-permission "<NAMESPACE>=Write"`. For a personal test, the user may enter one short-lived user key in both [hand-offs](#hand-off-the-api-keys-and-the-connection); say that rotating or revoking it then breaks both.
+- Two Temporal Cloud API keys that can access the target Namespace, one for each consumer. The **Worker's key** lives only in the Modal Secret. The **operator's key** lives only in the operator's Temporal CLI profile. Both need the Namespace's Write permission, because polling Task Queues and changing Worker Deployment routing are both Write operations; separate keys let each be rotated or revoked without breaking the other. **The user creates both keys**, in the Cloud UI under **Settings → API Keys** or by running `tcld apikey create --name <NAME> --duration <DURATION>` in their own terminal. Never run `tcld apikey create` from the agent's shell: it prints the new key. For a shared or long-lived Worker, give the Worker's key to a service account scoped to this Namespace; an account administrator creates one with `tcld service-account create-scoped --name <NAME> --namespace-permission "<NAMESPACE>=Write"`. For a personal test, the user may enter one short-lived user key in both [hand-offs](#hand-off-the-credentials-and-the-connection); say that rotating or revoking it then breaks both.
+- **Or, for a Namespace that uses mTLS,** a client certificate and private key for each consumer, issued by a CA the Namespace trusts. The user holds the files; the agent never reads them. The Worker's pair lives only in the Modal Secret; the operator's CLI profile points at the operator's files by path. When the Namespace accepts both API keys and mTLS, use the method the user chose in step 1 of `SKILL.md`.
 
-The `temporal` CLI commands below authenticate through a named CLI profile that holds the operator's key, written by the operator hand-off or reused from an earlier deployment. An exported variable in the user's terminal does not reach the agent's shell, so do not rely on `TEMPORAL_API_KEY` there. Never append `--api-key <value>` or put the key in an inline assignment.
+The `temporal` CLI commands below authenticate through a named CLI profile that holds the operator's key or certificate paths, written by the operator hand-off or reused from an earlier deployment. An exported variable in the user's terminal does not reach the agent's shell, so do not rely on `TEMPORAL_API_KEY` there. Never append `--api-key <value>` or put the key in an inline assignment.
 
 **Use the endpoint Temporal Cloud shows for the Namespace.** Copy the gRPC endpoint from the Namespace page in the Cloud UI, or from `tcld namespace get --namespace <NAMESPACE>` when `tcld` is signed in: `.uri.grpc` is the Namespace endpoint. Do not construct it from the Namespace name or region. Use the same value, written `<ENDPOINT>` below, for the CLI profile and for the secret's `TEMPORAL_ADDRESS`.
 
 **Name everything after the agreed prefix and build ID**, because one Modal environment and one Temporal account are often shared: `<APP_NAME>` such as `<PREFIX>-worker-build-1`, `<SECRET_NAME>` such as `<PREFIX>-temporal-worker`, and the deployment name and Task Queue with the same prefix.
 
-## Hand off the API keys and the connection
+## Hand off the credentials and the connection
 
 There are three hand-offs, and the agent can complete none of them:
 
-- **Worker hand-off** — creates the Modal Secret with the Worker's key.
-- **Operator hand-off** — writes the operator's key to a CLI profile. Skip it when the operator already has a profile that authenticates to this Namespace; see [Reuse what already works](#reuse-what-already-works).
+- **Worker hand-off** — creates the Modal Secret with the Worker's API key, or its mTLS certificate and key.
+- **Operator hand-off** — writes the operator's API key, or certificate and key paths, to a CLI profile. Skip it when the operator already has a profile that authenticates to this Namespace; see [Reuse what already works](#reuse-what-already-works).
 - **Connection hand-off** — an Account Owner or Global Admin connects the Modal workspace in the Cloud UI. Skip it when the workspace is already connected. → `iam.md`.
 
-The user runs each script after the resource list is approved, **in their own interactive terminal**. Do not run either through the agent's shell or a `!`-prefixed command: `read -s` needs a terminal, and the key would pass through the agent's session. Step 1 needs no key and can continue meanwhile. **Step 2 waits for the Worker hand-off**, because the deploy needs the secret. **Step 4 waits for the operator's profile and the connection.**
+Each hand-off has an API-key form and an mTLS form; write the one that matches the Namespace. The user runs each script after the resource list is approved, **in their own interactive terminal**. Do not run either through the agent's shell or a `!`-prefixed command: the scripts read from a terminal, and the key would pass through the agent's session. Step 1 needs no key and can continue meanwhile. **Step 2 waits for the Worker hand-off**, because the deploy needs the secret. **Step 4 waits for the operator's profile and the connection.**
 
-Worker hand-off:
+Worker hand-off, API key:
 
 ```bash
 (
@@ -53,9 +54,35 @@ Worker hand-off:
 
 `modal secret create` takes values as arguments, so the Worker's key is briefly visible in the process list while it runs; on a shared machine, say so before the user runs it, or have them create the same secret in the Modal dashboard instead (**Secrets → Create new secret**, in the target environment, with the three keys above).
 
-Operator hand-off:
+Worker hand-off, mTLS. `envconfig` reads the certificate and key from these variables' values, so the secret holds the PEM contents, not file paths:
 
-Before preparing the script, run `temporal config list` and record whether `<PROFILE>` already exists. For a new setup, choose an unused name. Update an existing profile only when the user is intentionally rotating that profile's key; record it as modified so teardown preserves it.
+```bash
+(
+  if [ ! -t 0 ]; then
+    printf 'Run this in an interactive terminal; nothing was changed\n' >&2; exit 1
+  fi
+  printf 'Path to the Worker client certificate (PEM): ' >&2
+  IFS= read -r cert
+  printf 'Path to the Worker client key (PEM): ' >&2
+  IFS= read -r key
+  cert=${cert/#\~/$HOME}; key=${key/#\~/$HOME}
+  if ! grep -q 'BEGIN CERTIFICATE' "$cert" 2>/dev/null || ! grep -q 'PRIVATE KEY' "$key" 2>/dev/null; then
+    printf 'Expected a PEM certificate and a PEM private key; nothing was changed\n' >&2; exit 1
+  fi
+  uv --directory <APP_DIR> run modal secret create <SECRET_NAME> \
+    TEMPORAL_ADDRESS="<ENDPOINT>" \
+    TEMPORAL_NAMESPACE="<NAMESPACE>" \
+    TEMPORAL_TLS_CLIENT_CERT_DATA="$(cat "$cert")" \
+    TEMPORAL_TLS_CLIENT_KEY_DATA="$(cat "$key")" \
+    --env <MODAL_ENVIRONMENT>
+)
+```
+
+The private key is briefly visible in the process list in the same way; the dashboard alternative works here too, pasting each file's contents as the value.
+
+Operator hand-off, API key:
+
+Before preparing either form of the script, run `temporal config list` and record whether `<PROFILE>` already exists. For a new setup, choose an unused name. Update an existing profile only when the user is intentionally rotating that profile's key; record it as modified so teardown preserves it.
 
 ```bash
 (
@@ -77,7 +104,31 @@ Before preparing the script, run `temporal config list` and record whether `<PRO
 
 The parentheses run each script in a subshell, so the key does not stay in the user's shell afterwards. `temporal config set` has no standard-input option, so the operator's key is also briefly visible in the process list.
 
-Connection hand-off: a browser step, not a terminal script, so do not write a file for it. Collect the workspace ID before the hand-offs, with the workspace question in Step 1 of `SKILL.md`: the user copies it from Modal at https://modal.com/settings/workspaces (**Settings → Manage workspaces**), and it starts with `ac-`. Give the user these numbered steps:
+Operator hand-off, mTLS. The profile stores only the paths, so the key never appears in the process list:
+
+```bash
+(
+  if [ ! -t 0 ]; then
+    printf 'Run this in an interactive terminal; nothing was changed\n' >&2; exit 1
+  fi
+  printf 'Path to the operator client certificate (PEM): ' >&2
+  IFS= read -r cert
+  printf 'Path to the operator client key (PEM): ' >&2
+  IFS= read -r key
+  cert=${cert/#\~/$HOME}; key=${key/#\~/$HOME}
+  if [ ! -r "$cert" ] || [ ! -r "$key" ]; then
+    printf 'Both files must exist and be readable; nothing was changed\n' >&2; exit 1
+  fi
+  temporal --profile <PROFILE> config set --prop address --value "<ENDPOINT>" &&
+  temporal --profile <PROFILE> config set --prop namespace --value "<NAMESPACE>" &&
+  temporal --profile <PROFILE> config set --prop tls.client_cert_path --value "$cert" &&
+  temporal --profile <PROFILE> config set --prop tls.client_key_path --value "$key"
+)
+```
+
+The files must stay at those paths for as long as the profile is used.
+
+Connection hand-off: a browser step, not a terminal script, so do not write a file for it. The workspace ID was collected with the workspace question in step 1 of `SKILL.md`, and the hand-offs are not written until you have it: the user copies it from Modal at https://modal.com/settings/workspaces (**Settings → Manage workspaces**), and it starts with `ac-`. Give the user these numbered steps:
 
 1. In the Temporal Cloud UI, open **Settings → Connections**.
 2. Under **Modal**, select **Connect Modal**, or **Connect Workspace** if the account already has one.
@@ -88,8 +139,8 @@ Skip it when the workspace is already connected. → `iam.md`.
 **Make the hand-offs impossible to miss.** Write each script to its own file outside the app directory and outside any repository, with every placeholder filled in, such as `<WORK_DIR>/<PREFIX>-worker-key.sh` and `<WORK_DIR>/<PREFIX>-operator-profile.sh`. Neither contains a key. Then end your turn with the user's actions first:
 
 1. One line saying the run is waiting on them.
-2. Each file's absolute path as plain text, Worker hand-off first, with the one command to run it in their own terminal: `bash <ABSOLUTE_PATH>`. Say which key each one asks for. Then the connection hand-off's numbered steps, if it is needed.
-3. The exact reply to send when they finish, as a line they can copy, such as `done: worker key, operator profile, Modal connected`. If the workspace ID is still unknown, include it in that line, `workspace ac-…`, and say where to find it: Modal, **Settings → Manage workspaces**, https://modal.com/settings/workspaces.
+2. Each file's absolute path as plain text, Worker hand-off first, with the one command to run it in their own terminal: `bash <ABSOLUTE_PATH>`. Say which credential each one asks for. Then the connection hand-off's numbered steps, if it is needed.
+3. The exact reply to send when they finish, as a line they can copy, such as `done: worker secret, operator profile, Modal connected`.
 
 Put status, checklists, and notes after that. Whenever the run is still blocked on a hand-off, repeat these steps in full. When the user replies, verify rather than trusting the reply, without reading either key back:
 
@@ -100,7 +151,7 @@ temporal --profile <PROFILE> worker deployment list --namespace <NAMESPACE>
 uv --directory <APP_DIR> run modal secret list --env <MODAL_ENVIRONMENT>
 ```
 
-Never read back `api_key` with `temporal config get`, and never print a secret's values. The `worker deployment list` call proves the profile authenticates to the Namespace; `modal secret list` shows names only. The workspace connection is verified at registration, in Step 4.
+Never read back `api_key` with `temporal config get`, never read the certificate or key files, and never print a secret's values. The `worker deployment list` call proves the profile authenticates to the Namespace; `modal secret list` shows names only. The workspace connection is verified at registration, in Step 4.
 
 **Check the Temporal-side names now.** If the profile is new, this is the first chance to check the deployment name:
 
@@ -138,7 +189,7 @@ Deploy each build ID as its own App; never redeploy a new build into an App a li
 
 ## Step 3: Connect the Modal workspace
 
-Complete the [connection hand-off](#hand-off-the-api-keys-and-the-connection) if the workspace is not already connected. Use the workspace ID the user copied from Modal.
+Complete the [connection hand-off](#hand-off-the-credentials-and-the-connection) if the workspace is not already connected. Use the workspace ID the user copied from Modal.
 
 ## Step 4: Register the Worker Deployment Version
 
@@ -231,12 +282,13 @@ Confirm from two independent signals:
 - **Temporal** — Task completions in the Workflow's event history. The Worker identity in that history is `<Modal Function Call ID>@<Modal container ID>`.
 - **Modal** — the matching Function call in the dashboard, or `uv --directory <APP_DIR> run modal app logs <APP_NAME> --env <MODAL_ENVIRONMENT>`, showing the Worker start, Task processing, and shutdown.
 
-## Rotate the Temporal API keys
+## Rotate the Worker's and the operator's credentials
 
-Rotate each key on its own schedule, by overlap: the user creates the new key, its consumer switches to it, you confirm the consumer works, and only then is the old key revoked, with the user's approval. Never revoke the old key first.
+Rotate each key or certificate on its own schedule, by overlap: the user creates the new key, its consumer switches to it, you confirm the consumer works, and only then is the old key revoked, with the user's approval. Never revoke the old key first.
 
 - **The operator's key.** Run the operator hand-off with the new key, then confirm with `temporal --profile <PROFILE> worker deployment list --namespace <NAMESPACE>`.
 - **The Worker's key.** Have the user update the secret's `TEMPORAL_API_KEY` in their own terminal or the Modal dashboard. Modal reads a secret when a container starts, so containers already running, including warm ones reused for later calls, keep the old key. Before the old key is revoked, confirm in the Modal dashboard that every container started before the update has stopped, then start a Workflow and confirm it completes on a new call. If either cannot be confirmed, keep the old key and report the rotation as incomplete.
+- **mTLS certificates.** Rotate the same way. The operator's profile picks up new files at their paths, or the operator hand-off writes new paths. For the Worker, the user updates the secret's `TEMPORAL_TLS_CLIENT_CERT_DATA` and `TEMPORAL_TLS_CLIENT_KEY_DATA`, and the same warm-container rule applies before the old certificate stops being trusted.
 
 ## Teardown
 
@@ -262,4 +314,4 @@ Record what you create as you go: the Modal workspace and environment; the App n
    ```
 4. Delete the secret only if this run created it and no other App uses it, in the Modal dashboard or with `modal secret delete`; keep a reused one.
 5. Leave the workspace connection unless this run created it **and** the user confirms nothing else in the account uses the workspace. Disconnecting is account-wide and revokes the grant. → `iam.md`.
-6. Ask before revoking either Temporal Cloud API key: a key is account-scoped, not deployment-scoped. Remove the local CLI profile with `temporal config delete-profile --profile <PROFILE>` only if this run created it and nothing else uses it; keep a profile this run only modified.
+6. Ask before revoking either Temporal Cloud API key, or retiring either certificate: credentials are account- or CA-scoped, not deployment-scoped. Remove the local CLI profile with `temporal config delete-profile --profile <PROFILE>` only if this run created it and nothing else uses it; keep a profile this run only modified.

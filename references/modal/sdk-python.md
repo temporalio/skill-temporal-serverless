@@ -4,7 +4,7 @@ Use this reference for the Modal Worker package, API inspection, the Function de
 
 ## Install and scaffold
 
-The Worker runs through the separate package [`temporalio-modal-function-worker`](https://pypi.org/project/temporalio-modal-function-worker/), imported as `temporalio.worker_integrations.modal.function`. It requires Python 3.10 or later, `temporalio>=1.34.0,<2`, and `modal>=1.0,<2`, and installs both if they are missing. It is experimental; pin the exact version:
+The Worker runs through the separate package [`temporalio-modal-function-worker`](https://pypi.org/project/temporalio-modal-function-worker/), imported as `temporalio.worker_integrations.modal.function`. It requires Python 3.10 or later, `temporalio>=1.34.0,<2`, and `modal>=1.0,<2`, and installs both if they are missing. It is experimental; pin the exact version. Scaffold the project in step 1 of `SKILL.md`, before the first `modal` command: the Modal CLI, including the preflight and the Worker hand-off, runs from this project as `uv --directory <APP_DIR> run modal`.
 
 ```bash
 uv init --python 3.12 <APP_DIR>
@@ -95,7 +95,6 @@ app = modal.App("<APP_NAME>", image=image)
 
 
 def configure(config: ModalWorkerConfig) -> None:
-    config.client_connect_config["tls"] = True
     config.worker_config["task_queue"] = "<TASK_QUEUE>"
     config.worker_config["workflows"] = [GreetingWorkflow]
     config.worker_config["activities"] = [greet]
@@ -115,6 +114,8 @@ async def <FUNCTION_NAME>() -> None:
 - **Do not enable concurrent inputs** on this Function.
 - **Create the client and Worker per call**, as `run_worker` does. Do not build them at module level.
 - **Container settings** such as `max_containers`, `min_containers`, `buffer_containers`, `scaledown_window`, and `gpu` go on `@app.function`. → `constraints.md`.
+
+Do not set `client_connect_config["tls"]`. `envconfig` already enables TLS when the secret holds an API key, and loads a `TLSConfig` with the client certificate and key for mTLS; setting it to `True` replaces that config and drops the certificate.
 
 `configure` runs once per call. It may be a plain function, an async function, an async generator, or an async context manager, and it may override any client or Worker option.
 
@@ -157,7 +158,11 @@ Client settings load through `temporalio.envconfig`. Supply them through a Modal
 |---|---|
 | `TEMPORAL_ADDRESS` | The Namespace's gRPC endpoint. → `setup.md` |
 | `TEMPORAL_NAMESPACE` | The Namespace name. |
-| `TEMPORAL_API_KEY` | The Worker's Temporal Cloud API key. |
+| `TEMPORAL_API_KEY` | For an API-key Namespace: the Worker's Temporal Cloud API key. |
+| `TEMPORAL_TLS_CLIENT_CERT_DATA` | For an mTLS Namespace: the Worker's client certificate, as PEM contents. |
+| `TEMPORAL_TLS_CLIENT_KEY_DATA` | For an mTLS Namespace: the Worker's private key, as PEM contents. |
+
+Set either the API key or the certificate and key, not both. Use the `_DATA` forms: a Modal Secret holds values, not files, so the `_PATH` forms that Lambda uses would point at files that do not exist in the container.
 
 `TEMPORAL_TASK_QUEUE`, when set, pre-populates the Task Queue; `configure` can override it. An optional TOML file is read from `TEMPORAL_CONFIG_FILE`, or from `temporal.toml` in the working directory; neither is required. The secret is created in the Worker hand-off. → `setup.md`.
 

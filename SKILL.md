@@ -25,7 +25,7 @@ Not covered here:
 |---|---|---|---|
 | AWS | Lambda | Supported — Public Preview, open to all Temporal Cloud customers | `references/aws-lambda/` |
 | GCP | Cloud Run | Supported — Public Preview, open to all Temporal Cloud customers | `references/gcp-cloud-run/` |
-| Modal | Modal Functions | Supported — Pre-release; on Temporal Cloud, enabled on request | `references/modal/` |
+| Modal | Modal Functions | Supported — Pre-release, Temporal Cloud only, enabled on request | `references/modal/` |
 
 Only a provider marked Supported is covered. If a request names another, say it is not supported and stop; do not adapt a supported provider's material to it. **Never let the provider be an unstated assumption:** when the request does not name one, it is settled in step 1, derived from the Namespace or asked, and stated to the user, not silently defaulted.
 
@@ -152,13 +152,15 @@ Where the harness has a todo list, use it *in addition to* the printed checklist
 
    #### Modal
 
-   **Modal is not derived from the Namespace's cloud.** Use it only when the request names Modal. Modal is Python only and in pre-release. On Temporal Cloud, confirm the user has access before going further; if they do not, they open a support ticket or contact their account team (`references/modal/setup.md`). **Every time you mention the access check or a support ticket to the user, print the URL `https://docs.temporal.io/evaluate/cloud/support#support-ticket` with it**; never say "open a support ticket" without it. On a self-hosted Temporal Service, it needs the server enablement in `references/modal/self-hosted.md`.
+   **Modal is not derived from the Namespace's cloud.** Use it only when the request names Modal. Modal is Python only, Temporal Cloud only, and in pre-release. Confirm the user has access before going further; if they do not, they open a support ticket or contact their account team (`references/modal/setup.md`). **Every time you mention the access check or a support ticket to the user, print the URL `https://docs.temporal.io/evaluate/cloud/support#support-ticket` with it**; never say "open a support ticket" without it. For a self-hosted Temporal Service, follow `references/modal/self-hosted.md`: no release supports Modal yet, so say so and stop.
 
    **Check only that the `temporal` CLI is installed and recent enough to have `worker deployment version compute-config modal-function`.** Its authenticated profile is created by the operator hand-off after approval, unless the operator reuses a working one (`references/modal/setup.md`).
 
-   **When listing Namespaces, offer only those whose authentication method accepts API keys.** The Namespace's cloud provider does not matter.
+   **Scaffold the project before the first `modal` command.** Run the `uv init` and pinned `uv add` from `references/modal/sdk-python.md` (Install and scaffold) now. They create only local files, and every `modal` command in this workflow, including the preflight and the Worker hand-off, runs as `uv --directory <APP_DIR> run modal` from that project.
 
-   **Ask the Modal workspace and environment as their own structured questions.** Run `modal profile current` and `modal environment list` first, through the project's `uv run`; offer the signed-in workspace as the first option, labelled by its source, plus "Other", and list every environment. The workspace must be one the Temporal Cloud account has connected, or will connect in the hand-off (`references/modal/iam.md`). Confirm both explicitly; never treat "go ahead" as confirming them. On Temporal Cloud, then ask for the workspace ID: the user copies it from Modal at https://modal.com/settings/workspaces (**Settings → Manage workspaces**); it starts with `ac-`. Do not send them to the Temporal Cloud Connections page for it.
+   **When listing Namespaces, offer every Namespace in the account, and record each one's authentication method** from `.spec.authMethod`. The Namespace's cloud provider does not matter. The Worker and the operator authenticate with whatever the Namespace accepts: an API key, or an mTLS client certificate and key. When it accepts both, ask which one the user wants; the hand-offs differ (`references/modal/setup.md`).
+
+   **Ask the Modal workspace and environment as their own structured questions.** Run `modal profile current` and `modal environment list` first; offer the signed-in workspace as the first option, labelled by its source, plus "Other", and list every environment. The workspace must be one the Temporal Cloud account has connected, or will connect in the hand-off (`references/modal/iam.md`). Confirm both explicitly; never treat "go ahead" as confirming them. Then ask for the workspace ID: the user copies it from Modal at https://modal.com/settings/workspaces (**Settings → Manage workspaces**); it starts with `ac-`. Do not send them to the Temporal Cloud Connections page for it. Do not write the hand-offs until you have it.
 
 2. **Confirm you can make the required changes — before making any.** Determine which credentials are available (for the compute provider and for Temporal) and confirm the active identity actually has permission to make the changes the task needs — creating or updating compute resources, creating roles, registering deployment versions. Verify *both* sides: the compute provider AND Temporal access. Do not run account-mutating commands and let them fail partway. **If access is missing or unconfirmed, stop and ask the user how they want to proceed** — extend their identity's permissions, have an administrator make the change and hand back the result, or generate the commands for the user to run under a privileged identity. Changing a user's cloud account is consequential; confirm authorization and the preferred method first. → `references/<provider>/iam.md` (exact permissions, compute-provider preflight) and `references/<provider>/setup.md` (Temporal connection preflight).
 
@@ -194,7 +196,7 @@ Where the harness has a todo list, use it *in addition to* the printed checklist
 
    #### Modal
 
-   List the Modal workspace and environment; the App, named with the prefix and build ID, and its Worker Function; the Modal Secret for the Worker's key; whether the workspace connection already exists or an Account Owner or Global Admin must make it; the operator's CLI profile, new or reused; and the deployment name, build ID, and Task Queue. Say that the user creates the Temporal API keys, one for the Worker and one for the operator unless the operator reuses a working profile, and enters each in its own hand-off; and that connecting the workspace is a browser step only they can do. On Temporal Cloud, say that Modal must be enabled for the account and Namespace first, and give the support ticket URL, https://docs.temporal.io/evaluate/cloud/support#support-ticket, for requesting it. A deployed App costs nothing while no Function call runs, but each Worker start is a billable call.
+   List the Modal workspace and environment; the App, named with the prefix and build ID, and its Worker Function; the Modal Secret for the Worker's credentials, and whether they are an API key or an mTLS certificate and key; whether the workspace connection already exists or an Account Owner or Global Admin must make it; the operator's CLI profile, new or reused; and the deployment name, build ID, and Task Queue. Say that the user creates the credentials, one set for the Worker and one for the operator unless the operator reuses a working profile, and enters each in its own hand-off; and that connecting the workspace is a browser step only they can do. Say that Modal must be enabled for the account and Namespace first, and give the support ticket URL, https://docs.temporal.io/evaluate/cloud/support#support-ticket, for requesting it. A deployed App costs nothing while no Function call runs, but each Worker start is a billable call.
 
 ### AWS Lambda: steps 3–8
 
@@ -230,9 +232,9 @@ Steps 3 and 5 need no API key: write and build the image, and apply Step 5's Ter
 
 ### Modal: steps 3–8
 
-On a self-hosted Temporal Service, complete `references/modal/self-hosted.md` first: it has no workspace connection, so skip step 5 and omit `--workspace-id`. Step 3 needs no API key: write the Worker while the user runs the hand-offs. Step 4 waits for the Worker's secret, and Step 6 for the operator's profile and the workspace connection. Deliver the hand-offs as `references/modal/setup.md` describes: end the turn with the user's actions first, and repeat them in full while the run is blocked on them.
+Step 3 needs no credentials: write the Worker while the user runs the hand-offs. Step 4 waits for the Worker's secret, and Step 6 for the operator's profile and the workspace connection. Deliver the hand-offs as `references/modal/setup.md` describes: end the turn with the user's actions first, and repeat them in full while the run is blocked on them.
 
-3. **Author the Worker.** Install `temporalio-modal-function-worker`, pinned, and read its installed API before writing code. Write one top-level Modal Function that calls `run_worker` with the Function's own timeout, set the required Worker Versioning behavior, and make the deployment name and build ID match the version to be registered. → `references/modal/sdk-python.md`.
+3. **Author the Worker.** In the project scaffolded in step 1, read the installed `temporalio-modal-function-worker` API before writing code. Write one top-level Modal Function that calls `run_worker` with the Function's own timeout, set the required Worker Versioning behavior, and make the deployment name and build ID match the version to be registered. → `references/modal/sdk-python.md`.
 
 4. **Deploy the App.** Deploy each build ID as its own App into the confirmed environment, after the Worker's secret exists there, and confirm the App lists the Worker Function. Never redeploy a new build into an App a live version uses. → `references/modal/setup.md`, `references/modal/versioning.md`.
 
@@ -242,7 +244,7 @@ On a self-hosted Temporal Service, complete `references/modal/self-hosted.md` fi
 
 7. **Verify.** Start a Workflow, confirm its history progresses, and confirm the matching Modal Function call logs show the Worker starting, polling, and executing the Task. If it does not progress, → `references/modal/diagnostics.md`.
 
-8. **Hand back the inventory first; offer teardown as the closing note.** Include the Modal workspace and environment; the App and any pinned App version; the secret and whether this run created it; whether this run created the workspace connection; the deployment name, build ID, and Task Queue; the local CLI profile; and, for each Temporal API key, who created it, who owns it, and whether it is the Worker's, the operator's, or both. Follow the same inventory-before-teardown and approval rules as the Lambda path, and never disconnect a workspace without the user's confirmation that nothing else in the account uses it. → `references/modal/setup.md`.
+8. **Hand back the inventory first; offer teardown as the closing note.** Include the Modal workspace and environment; the App and any pinned App version; the secret and whether this run created it; whether this run created the workspace connection; the deployment name, build ID, and Task Queue; the local CLI profile; and, for each Temporal API key or mTLS certificate, who created it, who owns it, and whether it is the Worker's, the operator's, or both. Follow the same inventory-before-teardown and approval rules as the Lambda path, and never disconnect a workspace without the user's confirmation that nothing else in the account uses it. → `references/modal/setup.md`.
 
 ## Working practices
 
@@ -303,7 +305,7 @@ Cloud Run requires a GCP-hosted Temporal Cloud Namespace that accepts API keys; 
 
 ### Modal
 
-- **Any Namespace that accepts API keys qualifies, whichever cloud hosts it.** Modal runs outside both clouds: every API-key Namespace in the account can use a connected Modal workspace.
+- **Any Temporal Cloud Namespace qualifies, whichever cloud hosts it.** Modal runs outside both clouds: every Namespace in the account can use a connected Modal workspace. The Worker authenticates with an API key or an mTLS certificate, whichever the Namespace accepts. A self-hosted Temporal Service cannot use Modal yet. → `references/modal/self-hosted.md`.
 - **The Function timeout bounds every Activity attempt.** Pass the same timeout to `@app.function` and to `run_worker`, and tune it with `graceful_shutdown_timeout` and `shutdown_deadline_buffer` for long Activities. → `references/modal/constraints.md`.
 - **One Function call is one Worker.** Never enable concurrent inputs on the Worker Function.
 - **The workspace connection is account-wide and per Modal user.** Disconnecting revokes it for every Namespace in the account, and for any other Temporal account the same Modal user connected the workspace to. → `references/modal/iam.md`.
@@ -404,12 +406,12 @@ Most questions need 2–3 reference files.
 |---|---|
 | Execution model, Function timeout, Activity duration, Worker starts, container settings, or mixed fleets. | `references/modal/constraints.md` + `references/modal/sdk-python.md` |
 | Deploy, register, verify, or tear down a Modal Worker. | `references/modal/setup.md` + `references/modal/sdk-python.md` |
-| Hand off, reuse, or rotate the Worker's or the operator's Temporal API key. | `references/modal/setup.md` |
+| Hand off, reuse, or rotate the Worker's or the operator's API key or mTLS certificate. | `references/modal/setup.md` |
 | Connect, reuse, or disconnect a Modal workspace; Modal and Temporal permissions. | `references/modal/iam.md` |
 | Update, publish a new build, pin an App version, or roll back. | `references/modal/versioning.md` |
 | Worker not starting, Workflows not progressing, or registration rejected. | `references/wci.md` + `references/modal/diagnostics.md` |
 | Logs, telemetry flush, or Worker-start signals. | `references/modal/observability.md` + `references/modal/sdk-python.md` |
-| Self-hosted Temporal Service, dynamic config, or the server's Modal API token. | `references/modal/self-hosted.md` + `references/modal/setup.md` |
+| Modal on a self-hosted Temporal Service. | `references/modal/self-hosted.md` |
 
 ## Out of Scope
 

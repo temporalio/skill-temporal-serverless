@@ -1,8 +1,6 @@
 # Modal — access & permissions
 
-Modal has no IAM role or service account for Temporal to assume. **Temporal Cloud reaches Modal through an OAuth connection between the Temporal Cloud account and a Modal workspace.** The Worker reaches Temporal with its own API key, stored in a Modal Secret. These are separate: the connection lets Temporal look up and spawn the Function; the API key lets the Worker poll.
-
-A self-hosted Temporal Service has no workspace connection: it uses one Modal API token from the server's environment. → `self-hosted.md`.
+Modal has no IAM role or service account for Temporal to assume. **Temporal Cloud reaches Modal through an OAuth connection between the Temporal Cloud account and a Modal workspace.** The Worker reaches Temporal with its own credentials, an API key or an mTLS certificate and key, stored in a Modal Secret. These are separate: the connection lets Temporal look up and spawn the Function; the Worker's credentials let it poll.
 
 ## The Modal workspace connection
 
@@ -48,4 +46,4 @@ The first names the workspace the Modal CLI is signed in to. Confirm it is the o
 
 - **Registering versions and changing routing** needs the Namespace's Write permission, through the operator's CLI profile or the Cloud UI.
 - **Connecting a workspace** needs an Account Owner or Global Admin, as above. Registering a version that uses an existing connection does not.
-- **The Worker's API key** needs Write on the Namespace to poll. → `setup.md`.
+- **The Worker's API key or certificate** needs Write on the Namespace to poll. → `setup.md`.

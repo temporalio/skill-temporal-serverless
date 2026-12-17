@@ -24,7 +24,7 @@ These come from the WCI's Activities, from `ValidateSpec`, or from the CLI:
 
 | Message contains | Cause | Fix |
 |---|---|---|
-| `worker controller is disabled in namespace` | Modal is not enabled for this Namespace. | On Temporal Cloud, pre-release access is enabled per account and Namespace by Temporal: the user opens a support ticket at https://docs.temporal.io/evaluate/cloud/support#support-ticket or asks their account team. Self-hosted: enable `modal-function` in dynamic config (`self-hosted.md`). |
+| `worker controller is disabled in namespace` | Modal is not enabled for this Namespace. | On Temporal Cloud, pre-release access is enabled per account and Namespace by Temporal: the user opens a support ticket at https://docs.temporal.io/evaluate/cloud/support#support-ticket or asks their account team. A self-hosted Temporal Service cannot use Modal yet (`self-hosted.md`). |
 | `no Modal credentials are available for workspace` | The account has no connection to that workspace, or `workspace_id` names another workspace. | Check **Settings → Connections** in Temporal Cloud and connect it, or correct `--workspace-id` against the ID in Modal at https://modal.com/settings/workspaces. → `iam.md`. |
 | `requires "workspace_id"` | The version was registered without a workspace. | Re-register, or update the compute configuration, with `--workspace-id`. |
 | `could not load the Modal credentials for this workspace` | Temporal could not read the stored grant. This is Temporal's side, not the user's configuration. | Retry later; if it persists, the user opens a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) with the Namespace, deployment name, and build ID. |
@@ -54,7 +54,7 @@ Or open the App's Function in the Modal dashboard and select the call. Match a c
 - the image lacks a Workflow or Activity module, or the Worker does not register the Workflow or Activity type the Task needs;
 - the secret is missing from the Function's environment, or a key name is wrong;
 - the image lacks `temporalio-modal-function-worker`, or it is installed outside `temporalio`'s environment;
-- the endpoint is wrong, or the Namespace does not accept API keys.
+- the endpoint is wrong, or the secret's credentials do not match what the Namespace accepts: an API key the Namespace does not allow, or an mTLS certificate its CA does not trust.
 
 → `sdk-python.md` (Logging and diagnostic signatures).
 
