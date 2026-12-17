@@ -46,7 +46,7 @@ Before starting, make sure you can sign in to the accounts for the compute provi
 
 ### AWS Lambda
 
-- An AWS account with permission to inspect and create the required Lambda, IAM, CloudFormation, and logging resources.
+- An AWS account with permission to inspect and create the required Lambda, IAM, CloudFormation, and logging resources. With Temporal Cloud, don't use a project account from AWS's Builder ID signup ("Sign up for AWS (new)" in the AWS docs) unless its owner has activated advanced features and edited the account's resource control policy to allow Temporal: AWS attaches a policy to those accounts that blocks Temporal from assuming the invocation role.
 - A Temporal Cloud Namespace hosted on AWS, or a compatible self-hosted Temporal Service.
 
 ### GCP Cloud Run

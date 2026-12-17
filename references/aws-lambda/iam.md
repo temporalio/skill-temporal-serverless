@@ -90,6 +90,34 @@ If the organization wraps credentials in its own tool (`aws-vault`, `granted`/`a
 
 **Never run `aws configure`/`aws configure sso` interactively, and never ask the user to paste access keys or session tokens into the conversation** — the wizards block an agent shell on stdin, and pasted keys land in the transcript and shell history. If neither login command applies, ask the user to configure a profile or export credentials in their own shell, then tell you when to re-run the preflight.
 
+### Check that the account lets Temporal Cloud assume a role
+
+This applies to Temporal Cloud.
+
+Temporal Cloud reaches the Worker by assuming the invocation role from its own AWS accounts, the `wci-lambda-invoke` principals listed under [Trust policy principals](#trust-policy-principals). A [resource control policy (RCP)](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html) that denies `sts:AssumeRole` to principals outside the account's organization blocks that call, whatever the trust policy and External ID allow. Deploying the function and creating the role still succeed. The failure first appears when the Worker Deployment Version is created or validated, as access denied on `sts:AssumeRole`. The error doesn't mention the RCP, so it looks like a trust policy problem.
+
+Every project account has such an RCP. A project account is one created through what the AWS docs call [Sign up for AWS (new)](https://docs.aws.amazon.com/accounts/latest/reference/sign-up-for-aws.html#compare-sign-up-options): the user signs up with Google, GitHub or an AWS Builder ID instead of a root user email address. AWS attaches the [RCP for projects](https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html#rcps-for-projects), which denies `sts:*` to non-AWS principals from other organizations. The account owner can edit it only after they [upgrade to the Paid Plan](https://docs.aws.amazon.com/accounts/latest/reference/upgrade-account.html) and [activate advanced features](https://docs.aws.amazon.com/accounts/latest/reference/activate-advanced-features.html), and neither step removes it: the owner still has to edit it afterwards. Neither step can be reversed, and activation removes any spend limit.
+
+Before creating anything, ask the user whether the target account was created that way and, if so, whether its RCP has already been edited to allow the Temporal principals. A user who isn't sure can check AWS Settings (`https://settings.aws.com`): a project account is listed under **Projects**. If it is a project account whose RCP hasn't been edited, stop and offer every option:
+
+1. Use a different AWS account: one created through [Sign up for AWS (advanced)](https://docs.aws.amazon.com/accounts/latest/reference/getting-started.html), or another existing account whose organization has no RCP that denies the Temporal principals.
+2. Have the account owner upgrade, activate advanced features, and then edit the RCP. Then continue in this account. Give the owner these steps for the edit, which they make in the organization's management account:
+   1. In AWS Settings, choose **Projects**, then **Manage policies** under **Manage this organization**. The AWS Organizations console opens.
+   2. On the **Resource control policies** page, open `ManagedAccountResourceControlPolicy` and choose **Edit policy**.
+   3. In the `DenyAnyoneOutsideMyOrgAndAWS` statement, add the account IDs from [Trust policy principals](#trust-policy-principals) to the `StringNotEqualsIfExists` condition, leave the rest of the policy unchanged, and save:
+
+      ```json
+      "StringNotEqualsIfExists": {
+        "aws:PrincipalOrgID": "${aws:ResourceOrgID}",
+        "aws:PrincipalAccount": ["902542641901", "160190466495", "819232936619", "829909441867", "354116250941"]
+      }
+      ```
+
+      The policy still denies every other principal outside the organization.
+3. Stop the deployment.
+
+An organization's own RCP can have the same effect on any other account in an AWS Organization. If Temporal's `sts:AssumeRole` is denied while the trust policy and External ID are correct, follow `diagnostics.md`.
+
 ## Execution role
 
 The Lambda execution role grants the function permission to run. It is trusted by `lambda.amazonaws.com` and must have at least the `AWSLambdaBasicExecutionRole` managed policy attached (which includes the CloudWatch Logs permissions the Worker needs). This is separate from the Temporal invocation role below. Pass its ARN as `--role` when you create the function (`setup.md`, Step 2).
