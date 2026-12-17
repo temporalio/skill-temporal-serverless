@@ -23,7 +23,7 @@ The `temporal` CLI commands below authenticate through a named CLI profile that 
 
 These are the Modal parts of SKILL.md steps 1 and 2.
 
-**Scope (step 1).** Modal is not derived from the Namespace's cloud: use it only when the request names Modal.
+**Scope (step 1).**
 
 - Confirm pre-release access on Temporal Cloud before going further, as in [Prerequisites](#prerequisites). On a self-hosted Temporal Service, start with `self-hosted.md`.
 - Check only that the `temporal` CLI meets the version in [Prerequisites](#prerequisites). Its authenticated profile comes from the operator hand-off, unless the operator reuses a working one.
@@ -189,7 +189,7 @@ temporal --profile <PROFILE> worker deployment version compute-config modal-func
 | `--function-name` | The Worker Function in that App. |
 | `--environment` | The Modal environment the App is deployed in. |
 | `--workspace-id` | The connected workspace, `ac-…` (`iam.md`). Required on Temporal Cloud. |
-| `--app-version` | Optional. Pins a deployed App version; omit it, or pass `0`, to use the App's current deployment. → `versioning.md` |
+| `--app-version` | Optional. Pins a deployed App version. → `versioning.md` |
 
 The scaler flags (`--scale-up-*`, `--suppress-*`, `--max-worker-lifetime-ms`, `--metrics-poll-interval-ms`) are optional; each one left unset keeps the server default. Do not pass them unless the user asks to tune Worker starts. → `constraints.md`.
 
@@ -277,7 +277,7 @@ Record what you create as you go, and hand the inventory back before offering te
    uv --directory <APP_DIR> run modal app stop <APP_NAME> --env <MODAL_ENVIRONMENT>
    ```
 4. Delete the secret only if this run created it and no other App uses it, in the Modal dashboard or with `modal secret delete`; keep a reused one.
-5. Leave the workspace connection unless this run created it **and** the user confirms nothing else in the account uses the workspace. Disconnecting is account-wide and revokes the grant. → `iam.md`.
+5. Disconnect the workspace only as `iam.md` (Disconnecting is account-wide) allows; otherwise leave it.
 6. Ask before revoking either Temporal Cloud API key: a key is account-scoped, not deployment-scoped. Remove the local CLI profile with `temporal config delete-profile --profile <PROFILE>` only if this run created it and nothing else uses it; keep a profile this run only modified.
 
 ## Rotate the Temporal API keys

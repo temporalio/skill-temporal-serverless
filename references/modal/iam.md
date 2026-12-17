@@ -20,7 +20,7 @@ Modal issues one grant per Modal user and workspace. **If the same Modal user co
 
 ### Disconnecting is account-wide
 
-Disconnecting revokes the grant at Modal and deletes Temporal's stored copy. Every Worker Deployment Version in the account that names that workspace stops being able to start Workers. Before disconnecting, check with the user that nothing else in the account still uses the workspace, and never disconnect a connection this run did not create without asking.
+Disconnecting revokes the grant at Modal and deletes Temporal's stored copy. Every Worker Deployment Version in the account that names that workspace stops being able to start Workers. Disconnect only after the user confirms nothing else in the account uses the workspace. During teardown, leave a connection this run did not create.
 
 ### Check for an existing connection
 
