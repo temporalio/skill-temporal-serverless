@@ -51,8 +51,8 @@ The parentheses keep `key` out of the user's shell. `temporal` has no standard-i
 **Do not assume which of the three a user has, and do not migrate them.** `--env` (YAML, `temporal env`) is the long-standing mechanism; `--profile` (TOML, `temporal config`) is newer and the CLI still marks it EXPERIMENTAL. Both are supported — work with whichever is already configured. Read the existing values rather than asking the user to re-enter them:
 
 ```bash
-temporal env get --env prod          # --env mechanism
-temporal config get --prop address   # --profile mechanism
+temporal env get --env prod --key address   # --env mechanism
+temporal config get --prop address          # --profile mechanism
 ```
 
 - For Temporal Cloud the Namespace is the fully-qualified `<namespace_id>.<account_id>`, not the bare name.
@@ -139,7 +139,7 @@ See the selected SDK reference's **Build and package** section.
 
 **Operator CLI config does not reach the function.** All three CLI mechanisms above — exported `TEMPORAL_*` variables, `--profile`, and `--env` — configure the `temporal` CLI on the operator's machine only. The function reads its own environment, set by the `--environment` block below (or a secret store). A user with a working `--env prod` or `--profile prod` still needs every value written into that block; nothing is inherited. Treat their CLI configuration as the *source* of the values, not a substitute for setting them.
 
-**Resolve the values before building the block, and check they are not empty.** The command below expands shell variables, which hold values only under the env-var mechanism. Under `--env` or `--profile` they are unset, and an unset variable expands to an empty string: the JSON stays valid, `create-function` succeeds, and the function deploys with `"TEMPORAL_ADDRESS":""` — failing at first invocation with a connection error that looks nothing like its cause. Populate them from whichever mechanism the user actually has (`temporal env get --env prod`, `temporal config get --prop address`), then guard:
+**Resolve the values before building the block, and check they are not empty.** The command below expands shell variables, which hold values only under the env-var mechanism. Under `--env` or `--profile` they are unset, and an unset variable expands to an empty string: the JSON stays valid, `create-function` succeeds, and the function deploys with `"TEMPORAL_ADDRESS":""` — failing at first invocation with a connection error that looks nothing like its cause. Populate them from whichever mechanism the user actually has (`temporal env get --env prod --key address`, `temporal config get --prop address`), then guard:
 
 ```bash
 : "${TEMPORAL_ADDRESS:?resolve this before deploying}"
