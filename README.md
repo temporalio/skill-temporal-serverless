@@ -235,3 +235,7 @@ Nothing is created before you approve the resource list. Troubleshooting and ins
 ## Feedback
 
 Feedback is welcome in the [Temporal Community Slack](https://t.mp/slack), in the [`#topic-ai` channel](https://temporalio.slack.com/archives/C0818FQPYKY), or through [GitHub issues](https://github.com/temporalio/skill-temporal-serverless/issues).
+
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for how to make and test a change, and [`AGENTS.md`](AGENTS.md) for the rules for writing the skill.
