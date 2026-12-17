@@ -190,12 +190,12 @@ aws lambda create-function \
   --query FunctionArn --output text
 ```
 
-**The environment block for .NET must include `SSL_CERT_FILE`**, in addition to the usual `TEMPORAL_*` variables:
+**The environment block for .NET must include `SSL_CERT_FILE`.** Add it to the `printf` from `setup.md`, Step 2:
 
-```json
-{"Variables":{
-  "TEMPORAL_ADDRESS":"...", "TEMPORAL_NAMESPACE":"...", "TEMPORAL_API_KEY":"...",
-  "SSL_CERT_FILE":"/etc/pki/tls/certs/ca-bundle.crt"}}
+```bash
+printf '{"Variables":{"HOME":"/tmp","TEMPORAL_ADDRESS":"%s","TEMPORAL_NAMESPACE":"%s","TEMPORAL_API_KEY":"%s","SSL_CERT_FILE":"/etc/pki/tls/certs/ca-bundle.crt"}}' \
+  "$TEMPORAL_ADDRESS" "$TEMPORAL_NAMESPACE" "$TEMPORAL_API_KEY" \
+  | aws lambda create-function ...   # the command above
 ```
 
 Without it the **first invocation fails**, the Task Queue is never bound, and the Worker is never invoked again. AWS's .NET 8 Lambda images force-override `SSL_CERT_FILE`, which stops the SDK's Rust core from loading system root CAs. `/etc/ssl/certs/ca-certificates.crt` also works; try the other if one fails. This is server-certificate verification, unrelated to your API key. → `diagnostics.md`.
