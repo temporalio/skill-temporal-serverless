@@ -125,9 +125,9 @@ See the selected SDK reference's **Build and package** section.
 
 **A freshly created execution role may not be assumable immediately.** `create-function` can fail with an assume-role / "cannot be assumed by Lambda" error because of IAM propagation delay. Wait a few seconds and retry; it is not a policy error, so do not start rewriting the trust policy.
 
-**Operator CLI config does not reach the function.** The CLI's settings — environment variables, `--profile`, or `--env` — configure the `temporal` CLI on the operator's machine only. The function reads its own environment, set by the `--environment` block below (or a secret store). A user with a working `--env <ENV>` or `--profile <PROFILE>` still needs every value written into that block; nothing is inherited. Treat their CLI configuration as the *source* of the values, not a substitute for setting them.
+**Operator CLI config does not reach the function.** The CLI's settings — environment variables, `--profile`, or `--env` — configure the `temporal` CLI on the operator's machine only. The function reads its own environment, set by the `--environment` block below and Secrets Manager. A user with a working `--env <ENV>` or `--profile <PROFILE>` still needs every value written into that block; nothing is inherited. Treat their CLI configuration as the *source* of the values, not a substitute for setting them.
 
-**Load the values and deploy in one command.** The agent's shell does not keep variables between commands. An unset variable expands to an empty string, so the function deploys with `"TEMPORAL_ADDRESS":""` and fails at first invocation with a connection error that looks nothing like its cause. If the variables are not already set, load them from the user's profile or env; each line keeps a value that is already set. This needs `jq`. Run these only inside `$(...)`: on its own, the `api_key` line prints the key.
+**Load the values in the command that uses them.** The agent's shell does not keep variables between commands. An unset variable expands to an empty string, so the function deploys with `"TEMPORAL_ADDRESS":""` and fails at first invocation with a connection error that looks nothing like its cause. If the variables are not already set, load them from the user's profile or env; each line keeps a value that is already set. This needs `jq`. Run these only inside `$(...)`: on its own, the `api_key` line prints the key.
 
 ```bash
 # --profile
@@ -140,17 +140,23 @@ TEMPORAL_API_KEY=${TEMPORAL_API_KEY:-$(temporal --profile <PROFILE> config get -
 : "${TEMPORAL_API_KEY:?resolve this before deploying}"
 ```
 
-**Keep the API key out of commands, files, and output.** In the same command, pipe the block in from those variables, and print only the ARN. Without `--query`, `create-function` echoes every environment variable back:
+### Store the API key in Secrets Manager
 
-```bash
-printf '{"Variables":{"HOME":"/tmp","TEMPORAL_ADDRESS":"%s","TEMPORAL_NAMESPACE":"%s","TEMPORAL_API_KEY":"%s"}}' \
-  "$TEMPORAL_ADDRESS" "$TEMPORAL_NAMESPACE" "$TEMPORAL_API_KEY" \
-  | aws lambda create-function ... --environment file:///dev/stdin --query FunctionArn --output text
-```
+**Never put the API key in the function's environment.** Anyone who can read the function's configuration sees it, and `create-function` prints it back. Instead:
 
-Add `--query FunctionArn --output text` to every command that returns the function's configuration: `update-function-code`, `update-function-configuration`, and `publish-version`.
+1. Store the key. Piping it in keeps it out of files and shell history:
 
-This is still a plaintext env var on the function — acceptable for a development walkthrough only, and only if you say so explicitly. See "Environment variables" below for the production pattern.
+   ```bash
+   SECRET_ARN=$(printf %s "$TEMPORAL_API_KEY" | aws secretsmanager create-secret \
+     --name my-temporal-worker/api-key --secret-string file:///dev/stdin \
+     --query ARN --output text)
+   ```
+
+2. Let the execution role read it (→ `iam.md`, "Execution role").
+3. Set `TEMPORAL_API_KEY_SECRET_ARN="$SECRET_ARN"` on the function, not the key.
+4. The handler fetches the key at cold start (→ the SDK reference's handler example).
+
+**Keep deploy output quiet.** Commands that return the function's configuration print every environment variable. Add `--query FunctionArn --output text` to `create-function`, `update-function-code`, `update-function-configuration`, and `publish-version`.
 
 Run the selected SDK reference's deployment command before continuing.
 
@@ -199,11 +205,11 @@ Lambda bills **GB-seconds** — allocated memory × billed duration, however idl
 | `TEMPORAL_TASK_QUEUE` | Task Queue name. Overrides the value set in code. |
 | `TEMPORAL_TLS_CLIENT_CERT_PATH` | Path to the TLS client certificate file for mTLS authentication. |
 | `TEMPORAL_TLS_CLIENT_KEY_PATH` | Path to the TLS client key file for mTLS authentication. |
-| `TEMPORAL_API_KEY` | API key for API key authentication. Supplying it auto-enables TLS; mTLS cert paths are not needed. |
+| `TEMPORAL_API_KEY_SECRET_ARN` | Secrets Manager ARN of the API key. The handler loads the key from it at cold start. |
 
 The serverless Worker packages read environment variables and configuration files automatically at startup. For the full list of supported environment variables, config file format, and profiles, see the Environment configuration docs (`/develop/environment-configuration`).
 
-Sensitive values like TLS keys and API keys should be encrypted at rest.
+Keep API keys and TLS private keys in Secrets Manager, never in these variables.
 
 For updating the function code and publishing immutable versions, see `versioning.md`.
 
@@ -327,7 +333,7 @@ If the Workflow does not progress or the Lambda is not invoked, see `diagnostics
 
 ## Teardown
 
-**Record what you create, as you create it.** These are live, billable AWS resources spread across three services plus Temporal Cloud, and their names are only knowable from the run that created them. Keep a running inventory — function name and published version numbers, execution role name, CloudFormation stack name and role name, region, deployment name and build ID — and hand it to the user at the end. Deliver the inventory before offering teardown, and do not write a teardown script until they ask for one. Reconstructing the inventory later means scanning the account, which the skill otherwise tells you not to do.
+**Record what you create, as you create it.** These are live, billable AWS resources spread across three services plus Temporal Cloud, and their names are only knowable from the run that created them. Keep a running inventory — function name and published version numbers, API key secret ARN, execution role name, CloudFormation stack name and role name, region, deployment name and build ID — and hand it to the user at the end. Deliver the inventory before offering teardown, and do not write a teardown script until they ask for one. Reconstructing the inventory later means scanning the account, which the skill otherwise tells you not to do.
 
 To remove a serverless Worker deployment (for example, after an evaluation), tear down in this order so nothing is left invoking or being invoked.
 
@@ -362,6 +368,7 @@ To remove a serverless Worker deployment (for example, after an evaluation), tea
 6. If you created a dedicated execution role, delete it — **detach its managed policies first**, or `delete-role` fails with `DeleteConflict: Cannot delete entity, must detach all policies first`:
    ```bash
    ROLE=<EXECUTION_ROLE_NAME>
+   aws iam delete-role-policy --role-name "$ROLE" --policy-name read-temporal-api-key
    aws iam list-attached-role-policies --role-name "$ROLE" \
      --query 'AttachedPolicies[].PolicyArn' --output text \
      | tr '\t' '\n' | while read -r P; do aws iam detach-role-policy --role-name "$ROLE" --policy-arn "$P"; done
@@ -371,6 +378,10 @@ To remove a serverless Worker deployment (for example, after an evaluation), tea
 7. Delete the CloudWatch log group. **`delete-function` does not remove it** — the log group and its retained events survive the function and keep accruing storage charges:
    ```bash
    aws logs delete-log-group --log-group-name /aws/lambda/my-temporal-worker
+   ```
+   Then delete the API key secret. It is billed monthly until deleted. Recovery stays possible for 7 days, and the name cannot be reused until then:
+   ```bash
+   aws secretsmanager delete-secret --secret-id <SECRET_ARN> --recovery-window-in-days 7
    ```
 8. **Ask whether to revoke the Temporal Cloud API key** — do not revoke it as a matter of course. The key is account-scoped, not deployment-scoped: tearing this deployment down does not mean the user is finished with Temporal Cloud, and if the key was created during this run (see `skill-temporal-ops`) it is the one they now need for their next deploy, for `tcld`, and for every other Worker in the Namespace. Keep it unless they say otherwise. On a yes, revoke it **last** — it is the credential authenticating every Temporal command above it. Like `set-current-version`, `tcld apikey delete` prompts for confirmation and, run non-interactively, exits without deleting anything; the exit code looks clean while the key is still live. Pass `--auto_confirm` and confirm from the `list` output that the key is gone rather than trusting the exit code.
    ```bash
