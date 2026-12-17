@@ -10,7 +10,6 @@ The WCI starts Workers; it never stops one. For the shared WCI lifecycle, inputs
 
 - **One Function call is one Worker.** Do not enable concurrent inputs on the Worker Function, including to work around `max_containers`: each input owns its own client and Worker lifecycle.
 - **Containers may be reused.** Modal can run later calls in a warm container. The integration builds new SDK objects for every call, so nothing carries over between calls.
-- **Python only.** `temporalio-modal-function-worker` is the only Temporal integration for Modal. Do not adapt another SDK's Lambda or Cloud Run guide to Modal.
 
 ## How a Worker is started
 

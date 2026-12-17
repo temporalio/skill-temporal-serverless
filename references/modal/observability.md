@@ -21,4 +21,4 @@ uv --directory <APP_DIR> run modal app logs <APP_NAME> --env <MODAL_ENVIRONMENT>
 Standard Worker metrics tell you about the Worker. Two Modal-side signals tell you about the Worker starts:
 
 - **Function calls per App** in the Modal dashboard — how often Temporal started a Worker, and whether calls are failing, timing out, or queued behind `max_containers`.
-- **The Worker identity** `<Modal Function Call ID>@<Modal container ID>` in Workflow history — which call executed a Task, for correlating with that call's logs.
+- **The Worker identity** in Workflow history — which call executed a Task, for correlating with that call's logs. → `sdk-python.md`.

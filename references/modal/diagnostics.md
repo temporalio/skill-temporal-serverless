@@ -64,7 +64,7 @@ The `WorkerDeploymentVersion` in the Worker code must match the registered versi
 
 ## Calls start but stop early
 
-- **The Function times out.** `modal_function_timeout` must equal `@app.function(timeout=...)`, and an Activity attempt must fit inside it. → `constraints.md`.
+- **The Function times out.** The two timeout values disagree, or an Activity attempt does not fit inside them. → `constraints.md`.
 - **Activities are cut off at the end of each call.** Polling stops `shutdown_deadline_buffer` before the budget ends, and in-flight Activities get `graceful_shutdown_timeout`. Tune them with the Function timeout, and Heartbeat long Activities. → `constraints.md`.
 - **Calls queue in Modal.** `max_containers` and workspace limits cap concurrent Workers; calls beyond them wait as pending inputs. → `constraints.md`.
 - **Pinned Workflows stay on their version.** Changing the current version does not move them, so their version's App must stay deployed. A redeploy that changed or removed its Function stalls them: restore the original Function and code. → `versioning.md`.
