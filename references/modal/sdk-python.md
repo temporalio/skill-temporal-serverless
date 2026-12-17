@@ -1,6 +1,6 @@
 # Python SDK on Modal
 
-Use this reference for the Modal Worker package, API inspection, the Function definition, timeouts and defaults, connection configuration, and image packaging. For shared Modal execution constraints, deployment lifecycle, access, versioning, observability, and diagnostics, see `constraints.md`, `setup.md`, `iam.md`, `versioning.md`, `observability.md`, and `diagnostics.md`. This guide's sample is one Workflow that takes a string and returns `Hello, <name>!`, which is what `setup.md` Step 6 verifies.
+Use this reference for the Modal Worker package, API inspection, the Function definition, timeouts and defaults, connection configuration, and image packaging. For shared Modal execution constraints, deployment lifecycle, access, versioning, observability, and diagnostics, see `constraints.md`, `setup.md`, `iam.md`, `versioning.md`, `observability.md`, and `diagnostics.md`. This guide's sample is one Workflow that takes a string and returns `Hello, <name>!`, which is what `setup.md` Step 7 verifies.
 
 ## Install and scaffold
 
@@ -109,9 +109,9 @@ async def <FUNCTION_NAME>() -> None:
 ```
 
 - **`run_worker` is async** because Modal provides the event loop. Call it once, from a top-level async Function that takes no required arguments.
-- **The deployment name and build ID** must exactly match the Worker Deployment Version registered in `setup.md`. Put the build ID in `<APP_NAME>` too, so each build deploys as its own App. → `versioning.md`.
+- **The deployment name and build ID** must exactly match the Worker Deployment Version registered in `setup.md`. Put the build ID in `<APP_NAME>` too. → `versioning.md`.
 - **Keep `FUNCTION_TIMEOUT` the same in both places.** → `constraints.md`.
-- **Do not enable concurrent inputs** on this Function.
+- **Do not enable concurrent inputs** on this Function. → `constraints.md`.
 - **Create the client and Worker per call**, as `run_worker` does. Do not build them at module level.
 - **Container settings** such as `max_containers`, `min_containers`, `buffer_containers`, `scaledown_window`, and `gpu` go on `@app.function`. → `constraints.md`.
 

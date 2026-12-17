@@ -24,8 +24,8 @@ These come from the WCI's Activities, from `ValidateSpec`, or from the CLI:
 
 | Message contains | Cause | Fix |
 |---|---|---|
-| `worker controller is disabled in namespace` | Modal is not enabled for this Namespace. | On Temporal Cloud, pre-release access is enabled per account and Namespace by Temporal: the user opens a support ticket at https://docs.temporal.io/evaluate/cloud/support#support-ticket or asks their account team. A self-hosted Temporal Service cannot use Modal yet (`self-hosted.md`). |
-| `no Modal credentials are available for workspace` | The account has no connection to that workspace, or `workspace_id` names another workspace. | Check **Settings → Connections** in Temporal Cloud and connect it, or correct `--workspace-id` against the ID in Modal at https://modal.com/settings/workspaces. → `iam.md`. |
+| `worker controller is disabled in namespace` | Modal is not enabled for this Namespace. | On Temporal Cloud, request pre-release access (`setup.md`, Prerequisites). A self-hosted Temporal Service cannot use Modal yet (`self-hosted.md`). |
+| `no Modal credentials are available for workspace` | The account has no connection to that workspace, or `workspace_id` names another workspace. | Check **Settings → Connections** in Temporal Cloud and connect it, or correct `--workspace-id`. → `iam.md` (Workspace ID). |
 | `requires "workspace_id"` | The version was registered without a workspace. | Re-register, or update the compute configuration, with `--workspace-id`. |
 | `could not load the Modal credentials for this workspace` | Temporal could not read the stored grant. This is Temporal's side, not the user's configuration. | Retry later; if it persists, the user opens a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) with the Namespace, deployment name, and build ID. |
 | `failed to look up Modal Function` | The App is not deployed in that environment, was stopped, or the App, Function, or environment name is wrong. | Compare against `modal app list --env <MODAL_ENVIRONMENT>`, and redeploy or correct the names. |
@@ -66,7 +66,7 @@ The `WorkerDeploymentVersion` in the Worker code must match the registered versi
 
 - **The Function times out.** `modal_function_timeout` must equal `@app.function(timeout=...)`, and an Activity attempt must fit inside it. → `constraints.md`.
 - **Activities are cut off at the end of each call.** Polling stops `shutdown_deadline_buffer` before the budget ends, and in-flight Activities get `graceful_shutdown_timeout`. Tune them with the Function timeout, and Heartbeat long Activities. → `constraints.md`.
-- **Calls queue in Modal.** `max_containers` and workspace limits cap concurrent Workers; calls beyond them wait as pending inputs. Do not enable concurrent inputs as a workaround.
+- **Calls queue in Modal.** `max_containers` and workspace limits cap concurrent Workers; calls beyond them wait as pending inputs. → `constraints.md`.
 - **Pinned Workflows stay on their version.** Changing the current version does not move them, so their version's App must stay deployed. A redeploy that changed or removed its Function stalls them: restore the original Function and code. → `versioning.md`.
 
 ## Rule out a Modal-side cause

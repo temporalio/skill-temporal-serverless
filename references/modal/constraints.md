@@ -8,7 +8,7 @@ The Worker runs inside a deployed [Modal Function](https://modal.com/docs/guide/
 
 The WCI starts Workers; it never stops one. For the shared WCI lifecycle, inputs, and inspection commands, see [Worker Controller Instance (WCI)](../wci.md). For Modal-specific failure interpretation, see `diagnostics.md`.
 
-- **One Function call is one Worker.** Do not enable concurrent inputs on the Worker Function: each input owns its own client and Worker lifecycle.
+- **One Function call is one Worker.** Do not enable concurrent inputs on the Worker Function, including to work around `max_containers`: each input owns its own client and Worker lifecycle.
 - **Containers may be reused.** Modal can run later calls in a warm container. The integration builds new SDK objects for every call, so nothing carries over between calls.
 - **Python only.** `temporalio-modal-function-worker` is the only Temporal integration for Modal. Do not adapt another SDK's Lambda or Cloud Run guide to Modal.
 
@@ -51,7 +51,7 @@ Workflow duration is not bounded: a Workflow spans as many Function calls as it 
 
 ## Eager Activities are always disabled
 
-The integration sets `disable_eager_activity_execution` to `True`, and `configure` cannot turn it back on.
+The integration sets `disable_eager_activity_execution` to `True`, and `configure` cannot turn it back on: a Worker that exits at the end of its call cannot hold a connection for eager dispatch. Don't suggest eager Activities as an optimization.
 
 ## Container settings
 
@@ -62,11 +62,9 @@ Modal's [scaling settings](https://modal.com/docs/guide/scale) on `@app.function
 - **`scaledown_window`** is the longest an idle container stays warm after a call; Modal can remove it sooner. Without `min_containers`, the pool scales to zero.
 - **`gpu`** requests the accelerator the Activities need; install the libraries they need in the image.
 
-Do not enable concurrent inputs to work around `max_containers`: one call owns one client and Worker.
-
 ## One App per Worker Deployment Version
 
-**The compute configuration names an App, Function, environment, and workspace.** Unless it pins `--app-version`, Temporal spawns whichever deployment of the App is current. Redeploying the App under the same name changes the code under every version that points at it. Deploy each build as its own App, or pin the App version. → `versioning.md`.
+Redeploying an App changes the code under every version that names it without `--app-version`. → `versioning.md`.
 
 ## Sharing a Task Queue with long-lived Workers
 
