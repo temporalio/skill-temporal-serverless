@@ -64,7 +64,7 @@ Before starting, make sure you can sign in to the accounts for the compute provi
 
 - Modal enabled for your Temporal Cloud account and Namespace.
 - A Modal account with permission to deploy Apps and create Secrets in an existing environment.
-- A Modal workspace connected to your Temporal Cloud account, or an Account Owner or Global Admin who can connect it.
+- A Modal workspace and environment connected to your Temporal Cloud account, or an Account Owner or Global Admin who can connect it.
 - Python 3.10 or later and `uv`.
 
 You do not need to install or configure the AWS CLI, `gcloud`, `tcld`, or the Temporal CLI before you begin. The skill checks what is already available and can help set up the tools and supported login flows needed for the task. If you prefer not to install a CLI, or a login method is unavailable, it can guide you through the corresponding Temporal Cloud UI, AWS console, or Google Cloud console steps instead. It never asks you to paste credentials or secrets into the conversation.

@@ -30,7 +30,7 @@ These are the Modal parts of SKILL.md steps 1 and 2.
 - Check only that the `temporal` CLI meets the version in [Prerequisites](#prerequisites). Its authenticated profile comes from the operator hand-off, unless the operator reuses a working one.
 - Scaffold the project now, before the first `modal` command: run the `uv init` and pinned `uv add` from `sdk-python.md` (Install and scaffold). They create only local files, and every `modal` command in this guide, including the preflight and the Worker hand-off, runs as `uv --directory <APP_DIR> run modal` from that project.
 - When listing Namespaces, offer every Namespace in the account, and record each one's authentication method from `.spec.authMethod`. The Worker and the operator authenticate with whatever the Namespace accepts: an API key, or an mTLS client certificate and key. When it accepts both, ask which one the user wants; the hand-offs differ.
-- Ask the Modal workspace and environment as their own structured questions. Run `modal profile current` and `modal environment list` first. Offer the signed-in workspace as the first option, labelled by its source, plus "Other", and list every environment. The workspace must be connected to the Temporal Cloud account, or be connected in the hand-off (`iam.md`). Never treat "go ahead" as confirming either one.
+- Ask the Modal workspace and environment as their own structured questions. Run `modal profile current` and `modal environment list` first. Offer the signed-in workspace as the first option, labelled by its source, plus "Other", and list every environment. The Temporal Cloud account's connection must cover both the workspace and the environment, or be made or extended to cover them in the hand-off (`iam.md`). Never treat "go ahead" as confirming either one.
 - Then ask for the workspace ID, which the user copies from Modal. → `iam.md` (Workspace ID). Do not write the hand-offs until you have it.
 
 **Approval list (step 2).** List:
@@ -38,7 +38,7 @@ These are the Modal parts of SKILL.md steps 1 and 2.
 - the Modal workspace and environment;
 - the App, named with the prefix and build ID, and its Worker Function;
 - the Modal Secret for the Worker's credentials, and whether they are an API key or an mTLS certificate and key;
-- whether the workspace connection exists, or must be made (`iam.md`);
+- whether the connection already covers the Modal workspace and environment, or must be made or extended (`iam.md`);
 - the operator's CLI profile, new or reused;
 - the deployment name, build ID, and Task Queue.
 
@@ -50,7 +50,7 @@ There are three hand-offs, and the agent can complete none of them:
 
 - **Worker hand-off** — creates the Modal Secret with the Worker's API key, or its mTLS certificate and key.
 - **Operator hand-off** — writes the operator's API key, or certificate and key paths, to a CLI profile. Skip it when the operator already has a profile that authenticates to this Namespace; see [Reuse what already works](#reuse-what-already-works).
-- **Connection hand-off** — an Account Owner or Global Admin connects the Modal workspace in the Cloud UI. Skip it when the workspace is already connected. → `iam.md`.
+- **Connection hand-off** — an Account Owner or Global Admin connects the Modal workspace and environment in the Cloud UI. Skip it when the connection already covers both. → `iam.md`.
 
 Each hand-off has an API-key form and an mTLS form; write the one that matches the Namespace. The user runs each script after the resource list is approved, **in their own interactive terminal**. Do not run either through the agent's shell or a `!`-prefixed command: the scripts read from a terminal, and the key would pass through the agent's session. Step 3 needs no credentials and can continue meanwhile. **Step 4 waits for the Worker hand-off**, because the deploy needs the secret. **Step 6 waits for the operator's profile and the connection.**
 
@@ -156,9 +156,9 @@ Connection hand-off: a browser step, not a terminal script, so do not write a fi
 
 1. In the Temporal Cloud UI, open **Settings → Connections**.
 2. Under **Modal**, select **Connect Modal**, or **Connect Workspace** if the account already has one.
-3. Sign in to Modal if prompted, select workspace `<WORKSPACE_NAME>` (`<WORKSPACE_ID>`) and environment `<MODAL_ENVIRONMENT>`, and select **Allow access**.
+3. Sign in to Modal if prompted, select workspace `<WORKSPACE_NAME>` (`<WORKSPACE_ID>`) and environment `<MODAL_ENVIRONMENT>`, and select **Allow access**. When the workspace is already connected for other environments, select those too: the new grant replaces the old one.
 
-Skip it when the workspace is already connected. → `iam.md`.
+Skip it when the connection already covers both the workspace and the environment. → `iam.md`.
 
 **Make the hand-offs impossible to miss.** Write each script to its own file outside the app directory and outside any repository, with every placeholder filled in, such as `<WORK_DIR>/<PREFIX>-worker-key.sh` and `<WORK_DIR>/<PREFIX>-operator-profile.sh`. Neither contains a key. Then end your turn with the user's actions first:
 
@@ -213,7 +213,7 @@ Deploy each build ID as its own App. → `versioning.md`.
 
 ## Step 5: Connect the Modal workspace
 
-Complete the [connection hand-off](#hand-off-the-credentials-and-the-connection) if the workspace is not already connected. Use the workspace ID the user copied from Modal.
+Complete the [connection hand-off](#hand-off-the-credentials-and-the-connection) if the connection does not already cover the workspace and environment. Use the workspace ID the user copied from Modal.
 
 ## Step 6: Register the Worker Deployment Version and set it current
 
