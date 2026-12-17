@@ -15,9 +15,9 @@
 ## Rolling out a new build
 
 1. Choose the new build ID first, set it in `WorkerDeploymentVersion` in the Worker code, and name the new App after it.
-2. Deploy the new App. → `setup.md` Step 2.
+2. Deploy the new App. → `setup.md` Step 4.
 3. Register a new Worker Deployment Version pointing at the new App, with a build ID matching the new Worker code.
-4. Confirm registration bound the expected Task Queue types. → `setup.md` Step 4.
+4. Confirm registration bound the expected Task Queue types. → `setup.md` Step 6.
 5. Set the new version current, or ramp to it.
 6. **Leave the old App deployed** while Pinned Workflows still run on it. A deployed App costs nothing while no Function call runs, unless it keeps warm containers with `min_containers` or `buffer_containers`.
 
@@ -35,8 +35,8 @@ temporal --profile <PROFILE> worker deployment describe \
 
 Then confirm it can take traffic: its App is still deployed in the recorded environment (`modal app list --env <MODAL_ENVIRONMENT>`), and the [Task Queue binding check](setup.md#checkpoint-verify-registration) passes for it. If the record is missing, the App was stopped, or a check fails or cannot be confirmed, stop before changing routing and tell the user.
 
-Set the previous version current again and read the routing back as in `setup.md` Step 5. Its existing App serves the next Worker start without a redeploy. If both versions named the same App without `--app-version`, setting the previous version current is not enough: redeploy the known-good code deliberately, or pin its App version.
+Set the previous version current again and read the routing back as in `setup.md` Step 6. Its existing App serves the next Worker start without a redeploy. If both versions named the same App without `--app-version`, setting the previous version current is not enough: redeploy the known-good code deliberately, or pin its App version.
 
 ## Cost of the discipline
 
-An App per build means Apps accumulate in the environment. Stop an App once its version is deleted and no Pinned Workflow can route to it; that ordering is in `setup.md`'s teardown.
+An App per build means Apps accumulate in the environment. Stop an App once its version is deleted and no Pinned Workflow can route to it; that ordering is in `setup.md` Step 8.

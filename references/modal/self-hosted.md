@@ -40,9 +40,9 @@ The user creates the token in the Modal dashboard (**Settings → API Tokens**) 
 
 Follow `setup.md`, with these changes:
 
-- **Skip the connection hand-off and Step 3.** There is no workspace connection.
+- **Skip the connection hand-off and Step 5.** There is no workspace connection.
 - **Omit `--workspace-id`** when registering. The server's token selects the workspace.
-- **There is no Validate Connection** in a self-hosted UI. The Task Queue binding check in Step 4 is the proof.
+- **There is no Validate Connection** in a self-hosted UI. The Task Queue binding check in Step 6 is the proof.
 - **The Worker's secret matches the server's auth.** Set `TEMPORAL_ADDRESS` and `TEMPORAL_NAMESPACE`, and `TEMPORAL_API_KEY` only if the server accepts API keys. For a server without TLS, set `config.client_connect_config["tls"] = False` in `configure`; for mTLS, supply the client certificate and key through the secret and `client_connect_config`. → `sdk-python.md`.
 - **The operator's CLI profile** points at the self-hosted frontend with whatever auth it uses.
 

@@ -7,7 +7,7 @@ End-to-end: write the Worker Function, create the Worker's secret, deploy the Ap
 - **Modal — Pre-release.** On Temporal Cloud, Temporal enables it for an account and its Namespaces on request: the user opens a [support ticket](https://docs.temporal.io/evaluate/cloud/support#support-ticket) or contacts their account team. Whenever you tell the user to check or request access, print the full ticket URL, `https://docs.temporal.io/evaluate/cloud/support#support-ticket`, so they can open it. Without it, the Cloud UI offers no Modal option and registration fails with `worker controller is disabled in namespace`. Confirm access before creating anything.
 - **Self-hosted Temporal Service:** complete `self-hosted.md` first, then follow this guide with the changes it lists. The rest of this guide is written for Temporal Cloud.
 - A Temporal Cloud Namespace that accepts API keys. **Modal is not tied to the Namespace's cloud:** an AWS-hosted or a GCP-hosted Namespace can use it.
-- A Modal workspace connected to the Temporal Cloud account, or an Account Owner or Global Admin who can connect one. → `iam.md`.
+- A Modal workspace connected to the Temporal Cloud account, or someone who can connect one. → `iam.md`.
 - A Modal account with permission to deploy Apps and create Secrets in an existing environment. → `iam.md`.
 - Python 3.10 or later and [`uv`](https://docs.astral.sh/uv/). The Modal CLI runs from the project's environment as `uv run modal`.
 - Temporal CLI v1.10.0 or later, which adds `temporal worker deployment version compute-config modal-function`. Check `temporal --version`, and read `--help` for each command before using its flags.
@@ -19,6 +19,29 @@ The `temporal` CLI commands below authenticate through a named CLI profile that 
 
 **Name everything after the agreed prefix and build ID**, because one Modal environment and one Temporal account are often shared: `<APP_NAME>` such as `<PREFIX>-worker-build-1`, `<SECRET_NAME>` such as `<PREFIX>-temporal-worker`, and the deployment name and Task Queue with the same prefix.
 
+## Scope and approval
+
+These are the Modal parts of SKILL.md steps 1 and 2.
+
+**Scope (step 1).** Modal is not derived from the Namespace's cloud: use it only when the request names Modal.
+
+- Confirm pre-release access on Temporal Cloud before going further, as in [Prerequisites](#prerequisites). On a self-hosted Temporal Service, start with `self-hosted.md`.
+- Check only that the `temporal` CLI meets the version in [Prerequisites](#prerequisites). Its authenticated profile comes from the operator hand-off, unless the operator reuses a working one.
+- When listing Namespaces, offer only those that meet [Prerequisites](#prerequisites).
+- Ask the Modal workspace and environment as their own structured questions. Run `modal profile current` and `modal environment list` first. Offer the signed-in workspace as the first option, labelled by its source, plus "Other", and list every environment. The workspace must be connected to the Temporal Cloud account, or be connected in the hand-off (`iam.md`). Never treat "go ahead" as confirming either one.
+- On Temporal Cloud, then ask for the workspace ID, which the user copies from Modal. → `iam.md` (Workspace ID).
+
+**Approval list (step 2).** List:
+
+- the Modal workspace and environment;
+- the App, named with the prefix and build ID, and its Worker Function;
+- the Modal Secret for the Worker's key;
+- whether the workspace connection exists, or must be made (`iam.md`);
+- the operator's CLI profile, new or reused;
+- the deployment name, build ID, and Task Queue.
+
+Say that the user creates the Temporal API keys and enters each in its own hand-off, and that connecting the workspace is a browser step only they can do. On Temporal Cloud, say that Modal must be enabled first, with the support ticket URL. A deployed App costs nothing while no Function call runs, but each Worker start is a billable call.
+
 ## Hand off the API keys and the connection
 
 There are three hand-offs, and the agent can complete none of them:
@@ -27,7 +50,7 @@ There are three hand-offs, and the agent can complete none of them:
 - **Operator hand-off** — writes the operator's key to a CLI profile. Skip it when the operator already has a profile that authenticates to this Namespace; see [Reuse what already works](#reuse-what-already-works).
 - **Connection hand-off** — an Account Owner or Global Admin connects the Modal workspace in the Cloud UI. Skip it when the workspace is already connected. → `iam.md`.
 
-The user runs each script after the resource list is approved, **in their own interactive terminal**. Do not run either through the agent's shell or a `!`-prefixed command: `read -s` needs a terminal, and the key would pass through the agent's session. Step 1 needs no key and can continue meanwhile. **Step 2 waits for the Worker hand-off**, because the deploy needs the secret. **Step 4 waits for the operator's profile and the connection.**
+The user runs each script after the resource list is approved, **in their own interactive terminal**. Do not run either through the agent's shell or a `!`-prefixed command: `read -s` needs a terminal, and the key would pass through the agent's session. Step 3 needs no key and can continue meanwhile. **Step 4 waits for the Worker hand-off**, because the deploy needs the secret. **Step 6 waits for the operator's profile and the connection.**
 
 Worker hand-off:
 
@@ -77,7 +100,7 @@ Before preparing the script, run `temporal config list` and record whether `<PRO
 
 The parentheses run each script in a subshell, so the key does not stay in the user's shell afterwards. `temporal config set` has no standard-input option, so the operator's key is also briefly visible in the process list.
 
-Connection hand-off: a browser step, not a terminal script, so do not write a file for it. Collect the workspace ID before the hand-offs, with the workspace question in Step 1 of `SKILL.md`: the user copies it from Modal at https://modal.com/settings/workspaces (**Settings → Manage workspaces**), and it starts with `ac-`. Give the user these numbered steps:
+Connection hand-off: a browser step, not a terminal script, so do not write a file for it. Collect the workspace ID before the hand-offs, in [Scope and approval](#scope-and-approval). Give the user these numbered steps:
 
 1. In the Temporal Cloud UI, open **Settings → Connections**.
 2. Under **Modal**, select **Connect Modal**, or **Connect Workspace** if the account already has one.
@@ -89,7 +112,7 @@ Skip it when the workspace is already connected. → `iam.md`.
 
 1. One line saying the run is waiting on them.
 2. Each file's absolute path as plain text, Worker hand-off first, with the one command to run it in their own terminal: `bash <ABSOLUTE_PATH>`. Say which key each one asks for. Then the connection hand-off's numbered steps, if it is needed.
-3. The exact reply to send when they finish, as a line they can copy, such as `done: worker key, operator profile, Modal connected`. If the workspace ID is still unknown, include it in that line, `workspace ac-…`, and say where to find it: Modal, **Settings → Manage workspaces**, https://modal.com/settings/workspaces.
+3. The exact reply to send when they finish, as a line they can copy, such as `done: worker key, operator profile, Modal connected`. If the workspace ID is still unknown, include it in that line, `workspace ac-…`, and say where to find it (`iam.md`, Workspace ID).
 
 Put status, checklists, and notes after that. Whenever the run is still blocked on a hand-off, repeat these steps in full. When the user replies, verify rather than trusting the reply, without reading either key back:
 
@@ -100,7 +123,7 @@ temporal --profile <PROFILE> worker deployment list --namespace <NAMESPACE>
 uv --directory <APP_DIR> run modal secret list --env <MODAL_ENVIRONMENT>
 ```
 
-Never read back `api_key` with `temporal config get`, and never print a secret's values. The `worker deployment list` call proves the profile authenticates to the Namespace; `modal secret list` shows names only. The workspace connection is verified at registration, in Step 4.
+Never read back `api_key` with `temporal config get`, and never print a secret's values. The `worker deployment list` call proves the profile authenticates to the Namespace; `modal secret list` shows names only. The workspace connection is verified at registration, in Step 6.
 
 **Check the Temporal-side names now.** If the profile is new, this is the first chance to check the deployment name:
 
@@ -108,7 +131,7 @@ Never read back `api_key` with `temporal config get`, and never print a secret's
 temporal --profile <PROFILE> worker deployment describe --namespace <NAMESPACE> --name <DEPLOYMENT_NAME>
 ```
 
-It should report that the deployment does not exist. If it exists, stop and agree a new name with the user before Step 4.
+It should report that the deployment does not exist. If it exists, stop and agree a new name with the user before Step 6.
 
 ### Reuse what already works
 
@@ -118,11 +141,11 @@ It should report that the deployment does not exist. If it exists, stop and agre
 
 **An existing connection.** Reuse it, and record that this run did not create it.
 
-## Step 1: Write the Worker
+## Step 3: Write the Worker
 
-→ `sdk-python.md`. The deployment name, build ID, Task Queue, App name, Function name, and secret name in the code must match what Step 4 registers.
+→ `sdk-python.md`. The deployment name, build ID, Task Queue, App name, Function name, and secret name in the code must match what Step 6 registers.
 
-## Step 2: Deploy the App
+## Step 4: Deploy the App
 
 ```bash
 uv --directory <APP_DIR> run modal deploy --env <MODAL_ENVIRONMENT> -m <PACKAGE>.worker
@@ -134,13 +157,13 @@ Confirm the App is deployed and lists the Worker Function:
 uv --directory <APP_DIR> run modal app list --env <MODAL_ENVIRONMENT>
 ```
 
-Deploy each build ID as its own App; never redeploy a new build into an App a live version uses. → `versioning.md`.
+Deploy each build ID as its own App. → `versioning.md`.
 
-## Step 3: Connect the Modal workspace
+## Step 5: Connect the Modal workspace
 
 Complete the [connection hand-off](#hand-off-the-api-keys-and-the-connection) if the workspace is not already connected. Use the workspace ID the user copied from Modal.
 
-## Step 4: Register the Worker Deployment Version
+## Step 6: Register the Worker Deployment Version and set it current
 
 **Through the Cloud UI:** **Workers → Create Worker Deployment**. Enter the deployment name and build ID; choose **Modal** under **Compute**; enter the App name, Function name, and environment; select the connected workspace under **Access → Modal Workspace**; and save. Saving validates the configuration and sets the first version current. Then run **Actions → Validate Connection** on the version. → `diagnostics.md`.
 
@@ -165,7 +188,7 @@ temporal --profile <PROFILE> worker deployment version compute-config modal-func
 | `--app-name` | The deployed Modal App. |
 | `--function-name` | The Worker Function in that App. |
 | `--environment` | The Modal environment the App is deployed in. |
-| `--workspace-id` | The connected workspace, `ac-…`, from Modal at https://modal.com/settings/workspaces. Required on Temporal Cloud. |
+| `--workspace-id` | The connected workspace, `ac-…` (`iam.md`). Required on Temporal Cloud. |
 | `--app-version` | Optional. Pins a deployed App version; omit it, or pass `0`, to use the App's current deployment. → `versioning.md` |
 
 The scaler flags (`--scale-up-*`, `--suppress-*`, `--max-worker-lifetime-ms`, `--metrics-poll-interval-ms`) are optional; each one left unset keeps the server default. Do not pass them unless the user asks to tune Worker starts. → `constraints.md`.
@@ -197,9 +220,9 @@ temporal --profile <PROFILE> worker deployment describe-version \
 
 A bound Task Queue proves the connection, the App, the secret, and the Worker code all work. If it is not bound, stop here and → `diagnostics.md`; setting the version current will not fix it. The Modal dashboard shows the registration call under the App's Function, with its logs.
 
-## Step 5: Set the version current
+### Set the version current
 
-Skip this for a version created in the UI.
+Through the UI, saving already set the first version current; read the state back with the last command below.
 
 ```bash
 temporal --profile <PROFILE> worker deployment set-current-version \
@@ -215,7 +238,7 @@ temporal --profile <PROFILE> worker deployment describe \
            and .routingConfig.currentVersionBuildID == "<BUILD_ID>"'
 ```
 
-## Step 6: Verify
+## Step 7: Verify
 
 ```bash
 temporal --profile <PROFILE> workflow execute \
@@ -231,16 +254,9 @@ Confirm from two independent signals:
 - **Temporal** — Task completions in the Workflow's event history. The Worker identity in that history is `<Modal Function Call ID>@<Modal container ID>`.
 - **Modal** — the matching Function call in the dashboard, or `uv --directory <APP_DIR> run modal app logs <APP_NAME> --env <MODAL_ENVIRONMENT>`, showing the Worker start, Task processing, and shutdown.
 
-## Rotate the Temporal API keys
+## Step 8: Hand back the inventory, then offer teardown
 
-Rotate each key on its own schedule, by overlap: the user creates the new key, its consumer switches to it, you confirm the consumer works, and only then is the old key revoked, with the user's approval. Never revoke the old key first.
-
-- **The operator's key.** Run the operator hand-off with the new key, then confirm with `temporal --profile <PROFILE> worker deployment list --namespace <NAMESPACE>`.
-- **The Worker's key.** Have the user update the secret's `TEMPORAL_API_KEY` in their own terminal or the Modal dashboard. Modal reads a secret when a container starts, so containers already running, including warm ones reused for later calls, keep the old key. Before the old key is revoked, confirm in the Modal dashboard that every container started before the update has stopped, then start a Workflow and confirm it completes on a new call. If either cannot be confirmed, keep the old key and report the rotation as incomplete.
-
-## Teardown
-
-Record what you create as you go: the Modal workspace and environment; the App name and any App versions pinned; the secret, and whether this run created it; whether this run created the workspace connection; the deployment name, build ID, and Task Queue; the local CLI profile name, and whether this run created it or modified an existing one; and, for each Temporal API key, who created it, which user or service account owns it, and whether it is the Worker's, the operator's, or both.
+Record what you create as you go, and hand the inventory back before offering teardown: the Modal workspace and environment; the App name and any App versions pinned; the secret, and whether this run created it; whether this run created the workspace connection; the deployment name, build ID, and Task Queue; the local CLI profile name, and whether this run created it or modified an existing one; and, for each Temporal API key, who created it, which user or service account owns it, and whether it is the Worker's, the operator's, or both.
 
 1. Unset the current version — a Current version cannot be deleted:
    ```bash
@@ -263,3 +279,10 @@ Record what you create as you go: the Modal workspace and environment; the App n
 4. Delete the secret only if this run created it and no other App uses it, in the Modal dashboard or with `modal secret delete`; keep a reused one.
 5. Leave the workspace connection unless this run created it **and** the user confirms nothing else in the account uses the workspace. Disconnecting is account-wide and revokes the grant. → `iam.md`.
 6. Ask before revoking either Temporal Cloud API key: a key is account-scoped, not deployment-scoped. Remove the local CLI profile with `temporal config delete-profile --profile <PROFILE>` only if this run created it and nothing else uses it; keep a profile this run only modified.
+
+## Rotate the Temporal API keys
+
+Rotate each key on its own schedule, by overlap: the user creates the new key, its consumer switches to it, you confirm the consumer works, and only then is the old key revoked, with the user's approval. Never revoke the old key first.
+
+- **The operator's key.** Run the operator hand-off with the new key, then confirm with `temporal --profile <PROFILE> worker deployment list --namespace <NAMESPACE>`.
+- **The Worker's key.** Have the user update the secret's `TEMPORAL_API_KEY` in their own terminal or the Modal dashboard. Modal reads a secret when a container starts, so containers already running, including warm ones reused for later calls, keep the old key. Before the old key is revoked, confirm in the Modal dashboard that every container started before the update has stopped, then start a Workflow and confirm it completes on a new call. If either cannot be confirmed, keep the old key and report the rotation as incomplete.

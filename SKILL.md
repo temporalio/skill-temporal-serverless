@@ -152,13 +152,7 @@ Where the harness has a todo list, use it *in addition to* the printed checklist
 
    #### Modal
 
-   **Modal is not derived from the Namespace's cloud.** Use it only when the request names Modal. Modal is Python only and in pre-release. On Temporal Cloud, confirm the user has access before going further; if they do not, they open a support ticket or contact their account team (`references/modal/setup.md`). **Every time you mention the access check or a support ticket to the user, print the URL `https://docs.temporal.io/evaluate/cloud/support#support-ticket` with it**; never say "open a support ticket" without it. On a self-hosted Temporal Service, it needs the server enablement in `references/modal/self-hosted.md`.
-
-   **Check only that the `temporal` CLI is installed and recent enough to have `worker deployment version compute-config modal-function`.** Its authenticated profile is created by the operator hand-off after approval, unless the operator reuses a working one (`references/modal/setup.md`).
-
-   **When listing Namespaces, offer only those whose authentication method accepts API keys.** The Namespace's cloud provider does not matter.
-
-   **Ask the Modal workspace and environment as their own structured questions.** Run `modal profile current` and `modal environment list` first, through the project's `uv run`; offer the signed-in workspace as the first option, labelled by its source, plus "Other", and list every environment. The workspace must be one the Temporal Cloud account has connected, or will connect in the hand-off (`references/modal/iam.md`). Confirm both explicitly; never treat "go ahead" as confirming them. On Temporal Cloud, then ask for the workspace ID: the user copies it from Modal at https://modal.com/settings/workspaces (**Settings → Manage workspaces**); it starts with `ac-`. Do not send them to the Temporal Cloud Connections page for it.
+   **Modal is not derived from the Namespace's cloud:** use it only when the request names Modal. Confirm pre-release access, the CLI, the Namespace, and the Modal workspace and environment as in `references/modal/setup.md` → Scope and approval.
 
 2. **Confirm you can make the required changes — before making any.** Determine which credentials are available (for the compute provider and for Temporal) and confirm the active identity actually has permission to make the changes the task needs — creating or updating compute resources, creating roles, registering deployment versions. Verify *both* sides: the compute provider AND Temporal access. Do not run account-mutating commands and let them fail partway. **If access is missing or unconfirmed, stop and ask the user how they want to proceed** — extend their identity's permissions, have an administrator make the change and hand back the result, or generate the commands for the user to run under a privileged identity. Changing a user's cloud account is consequential; confirm authorization and the preferred method first. → `references/<provider>/iam.md` (exact permissions, compute-provider preflight) and `references/<provider>/setup.md` (Temporal connection preflight).
 
@@ -194,7 +188,7 @@ Where the harness has a todo list, use it *in addition to* the printed checklist
 
    #### Modal
 
-   List the Modal workspace and environment; the App, named with the prefix and build ID, and its Worker Function; the Modal Secret for the Worker's key; whether the workspace connection already exists or an Account Owner or Global Admin must make it; the operator's CLI profile, new or reused; and the deployment name, build ID, and Task Queue. Say that the user creates the Temporal API keys, one for the Worker and one for the operator unless the operator reuses a working profile, and enters each in its own hand-off; and that connecting the workspace is a browser step only they can do. On Temporal Cloud, say that Modal must be enabled for the account and Namespace first, and give the support ticket URL, https://docs.temporal.io/evaluate/cloud/support#support-ticket, for requesting it. A deployed App costs nothing while no Function call runs, but each Worker start is a billable call.
+   List the resources and hand-offs in `references/modal/setup.md` → Scope and approval.
 
 ### AWS Lambda: steps 3–8
 
@@ -230,19 +224,7 @@ Steps 3 and 5 need no API key: write and build the image, and apply Step 5's Ter
 
 ### Modal: steps 3–8
 
-On a self-hosted Temporal Service, complete `references/modal/self-hosted.md` first: it has no workspace connection, so skip step 5 and omit `--workspace-id`. Step 3 needs no API key: write the Worker while the user runs the hand-offs. Step 4 waits for the Worker's secret, and Step 6 for the operator's profile and the workspace connection. Deliver the hand-offs as `references/modal/setup.md` describes: end the turn with the user's actions first, and repeat them in full while the run is blocked on them.
-
-3. **Author the Worker.** Install `temporalio-modal-function-worker`, pinned, and read its installed API before writing code. Write one top-level Modal Function that calls `run_worker` with the Function's own timeout, set the required Worker Versioning behavior, and make the deployment name and build ID match the version to be registered. → `references/modal/sdk-python.md`.
-
-4. **Deploy the App.** Deploy each build ID as its own App into the confirmed environment, after the Worker's secret exists there, and confirm the App lists the Worker Function. Never redeploy a new build into an App a live version uses. → `references/modal/setup.md`, `references/modal/versioning.md`.
-
-5. **Connect the Modal workspace.** Reuse the account's existing connection to the workspace when there is one. Otherwise an Account Owner or Global Admin connects it in the Cloud UI, following the numbered browser steps in `references/modal/setup.md`; the agent cannot. Use the workspace ID collected in step 1, from Modal. → `references/modal/iam.md`.
-
-6. **Register the Worker Deployment Version, verify the registration bootstrap, then set it current.** Point the version at the App, Function, environment, and workspace ID; confirm the version exists and the expected Task Queue types are bound before shifting traffic. → `references/modal/setup.md`.
-
-7. **Verify.** Start a Workflow, confirm its history progresses, and confirm the matching Modal Function call logs show the Worker starting, polling, and executing the Task. If it does not progress, → `references/modal/diagnostics.md`.
-
-8. **Hand back the inventory first; offer teardown as the closing note.** Include the Modal workspace and environment; the App and any pinned App version; the secret and whether this run created it; whether this run created the workspace connection; the deployment name, build ID, and Task Queue; the local CLI profile; and, for each Temporal API key, who created it, who owns it, and whether it is the Worker's, the operator's, or both. Follow the same inventory-before-teardown and approval rules as the Lambda path, and never disconnect a workspace without the user's confirmation that nothing else in the account uses it. → `references/modal/setup.md`.
+Follow `references/modal/setup.md` Steps 3–8, which use these step numbers; on a self-hosted Temporal Service, complete `references/modal/self-hosted.md` first. Write the Worker against the installed package's API (`references/modal/sdk-python.md`), deploy one App per build ID, confirm the Task Queue binding before setting the version current, and hand back the inventory before offering teardown.
 
 ## Working practices
 
@@ -303,11 +285,7 @@ Cloud Run requires a GCP-hosted Temporal Cloud Namespace that accepts API keys; 
 
 ### Modal
 
-- **Any Namespace that accepts API keys qualifies, whichever cloud hosts it.** Modal runs outside both clouds: every API-key Namespace in the account can use a connected Modal workspace.
-- **The Function timeout bounds every Activity attempt.** Pass the same timeout to `@app.function` and to `run_worker`, and tune it with `graceful_shutdown_timeout` and `shutdown_deadline_buffer` for long Activities. → `references/modal/constraints.md`.
-- **One Function call is one Worker.** Never enable concurrent inputs on the Worker Function.
-- **The workspace connection is account-wide and per Modal user.** Disconnecting revokes it for every Namespace in the account, and for any other Temporal account the same Modal user connected the workspace to. → `references/modal/iam.md`.
-- **Eager Activities are always disabled**: a Worker that exits at the end of its call cannot hold a connection for eager dispatch. Don't suggest them as an optimization.
+Any Namespace that accepts API keys qualifies, whichever cloud hosts it. The Function timeout bounds every Activity attempt, and one Function call is one Worker. → `references/modal/constraints.md`. The workspace connection is account-wide. → `references/modal/iam.md`.
 
 ## Troubleshooting
 
@@ -321,7 +299,7 @@ Start with the intended version's expected Task Queue bindings. If they are abse
 
 ### Modal
 
-Start with the intended version's expected Task Queue bindings. If they are absent, read the WCI's failing Activity and match its error message — workspace not connected, App or Function not found, Modal enablement missing — then read the Function call's logs. Validate Connection looks the Function up with the account's current grant, so a pass proves the connection and names but not that the Worker starts. → `references/modal/diagnostics.md`.
+Start with the intended version's Task Queue bindings, then match the WCI's error message. Validate Connection proves the connection and names, not that the Worker starts. → `references/modal/diagnostics.md`.
 
 ## Common Pitfalls
 
@@ -349,12 +327,7 @@ High-impact mistakes — warn the user proactively. Each is a symptom → cause 
 
 ### Modal
 
-1. **Deployment name / build ID mismatch → repeated calls.** The Worker polls under another version, the Task stays unprocessed, and Temporal keeps spawning calls. Make the values in code match the registered version.
-2. **Redeploying a live App.** A new `modal deploy` into an App a version uses changes the code under that version. Deploy each build ID as its own App, or pin `--app-version`. → `references/modal/versioning.md`.
-3. **Timeouts that disagree.** A `modal_function_timeout` that differs from `@app.function(timeout=...)` stops the Worker too early or lets Modal kill it mid-shutdown. → `references/modal/constraints.md`.
-4. **Workspace not connected, or the wrong `workspace_id`.** Registration is rejected with `no Modal credentials are available for workspace`. Connect the workspace or correct the ID. → `references/modal/iam.md`.
-5. **Secret in the wrong environment.** Modal Secrets are per environment; the deploy or the call fails when the secret is not where the App runs. → `references/modal/setup.md`.
-6. **Disconnecting a shared workspace.** It stops Worker starts for every version in the account that uses it. → `references/modal/iam.md`.
+Warn about redeploying a live App (`references/modal/versioning.md`), a `modal_function_timeout` that differs from `@app.function(timeout=...)` (`references/modal/constraints.md`), and disconnecting a shared workspace (`references/modal/iam.md`). Other failures → `references/modal/diagnostics.md`.
 
 ## Routing to reference files
 
@@ -403,8 +376,7 @@ Most questions need 2–3 reference files.
 | User intent | Reference file(s) |
 |---|---|
 | Execution model, Function timeout, Activity duration, Worker starts, container settings, or mixed fleets. | `references/modal/constraints.md` + `references/modal/sdk-python.md` |
-| Deploy, register, verify, or tear down a Modal Worker. | `references/modal/setup.md` + `references/modal/sdk-python.md` |
-| Hand off, reuse, or rotate the Worker's or the operator's Temporal API key. | `references/modal/setup.md` |
+| Deploy, register, verify, or tear down a Modal Worker; hand off, reuse, or rotate an API key. | `references/modal/setup.md` + `references/modal/sdk-python.md` |
 | Connect, reuse, or disconnect a Modal workspace; Modal and Temporal permissions. | `references/modal/iam.md` |
 | Update, publish a new build, pin an App version, or roll back. | `references/modal/versioning.md` |
 | Worker not starting, Workflows not progressing, or registration rejected. | `references/wci.md` + `references/modal/diagnostics.md` |
