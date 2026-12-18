@@ -13,6 +13,7 @@ This is the end-to-end golden path: connect, write the Worker, package and deplo
 - The AWS-specific steps require the `aws` CLI installed and configured with your AWS credentials. You may also use the AWS Console or the AWS SDKs.
 - The Go SDK, Python SDK, TypeScript SDK, Java SDK, or .NET SDK, depending on your language.
 - The `temporal` CLI, authenticated to the target Temporal Service — Steps 4–6 and the CLI troubleshooting paths use it. See "Temporal CLI and Cloud connection" below.
+- If the agent runs where the user has no terminal, such as a cloud sandbox: `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, and `TEMPORAL_API_KEY` set in its secrets before the session starts.
 
 The selected SDK reference links its maintained sample project.
 
@@ -24,7 +25,7 @@ Steps 4–6 and the CLI troubleshooting paths use the `temporal` CLI. Install it
 
 1. **Set in the agent's environment:** `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, and `TEMPORAL_API_KEY`, injected by a cloud sandbox or inherited from the terminal that started the agent. Use them and skip the setup below. Check without printing: `test -n "$TEMPORAL_API_KEY" && echo set`.
 2. **A saved `--profile` or `--env`:** use it.
-3. **Neither.** In a cloud sandbox, ask the user to add the three variables to the sandbox's secrets. On the user's machine, ask them to run one of the blocks below in their own terminal; the key goes in at a hidden prompt (`read -rs`).
+3. **Neither.** If the user can open a terminal on the agent's machine, ask them to run one of the blocks below there; the key goes in at a hidden prompt (`read -rs`). Otherwise, ask them to set the three variables in the agent's environment settings, such as a cloud sandbox's secrets, and restart the session.
 
 Configure a profile and pass `--profile prod` on each command:
 
