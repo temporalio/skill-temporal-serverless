@@ -13,6 +13,7 @@ This is the end-to-end golden path: connect, write the Worker, package and deplo
 - The AWS-specific steps require the `aws` CLI installed and configured with your AWS credentials. You may also use the AWS Console or the AWS SDKs.
 - The Go SDK, Python SDK, TypeScript SDK, Java SDK, or .NET SDK, depending on your language.
 - The `temporal` CLI, authenticated to the target Temporal Service — Steps 4–6 and the CLI troubleshooting paths use it. See "Temporal CLI and Cloud connection" below.
+- If the agent runs where the user has no terminal, such as a cloud sandbox: `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, and `TEMPORAL_API_KEY` set in its secrets before the session starts.
 
 The selected SDK reference links its maintained sample project.
 
@@ -20,49 +21,45 @@ The selected SDK reference links its maintained sample project.
 
 Steps 4–6 and the CLI troubleshooting paths use the `temporal` CLI. Install it and authenticate it to the target Temporal Service before those steps, or commands default to `localhost:7233` and fail against Temporal Cloud. The serverless `worker deployment create-version` subcommand and its `--aws-lambda-*` flags also require a recent CLI build — see "Check the CLI version" in Step 4.
 
-**Authenticate to Temporal Cloud (API key).** Never type the key into a command or ask for it in the conversation. The user enters it at a hidden prompt (`read -rs`) in their own terminal.
+**Authenticate to Temporal Cloud (API key).** Use what is already set up. Never ask for the key in the conversation, type it into a command, or print it. Check in this order:
 
-Export environment variables (the CLI and the serverless Worker packages both read these):
+1. **Set in the agent's environment:** `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, and `TEMPORAL_API_KEY`, injected by a cloud sandbox or inherited from the terminal that started the agent. Use them and skip the setup below. Check without printing: `test -n "$TEMPORAL_API_KEY" && echo set`.
+2. **A saved `--profile` or `--env`:** use it.
+3. **Neither.** If the user can open a terminal on the agent's machine, ask them to run one of the blocks below there; the key goes in at a hidden prompt (`read -rs`). Otherwise, ask them to set the three variables in the agent's environment settings, such as a cloud sandbox's secrets, and restart the session.
+
+Configure a profile and pass `--profile <PROFILE>` on each command:
 
 ```bash
-export TEMPORAL_ADDRESS="<namespace_id>.<account_id>.tmprl.cloud:7233"
-export TEMPORAL_NAMESPACE="<namespace_id>.<account_id>"
-IFS= read -rs TEMPORAL_API_KEY && export TEMPORAL_API_KEY
+temporal --profile <PROFILE> config set --prop address --value "<namespace_id>.<account_id>.tmprl.cloud:7233"
+temporal --profile <PROFILE> config set --prop namespace --value "<namespace_id>.<account_id>"
+(IFS= read -rs key && temporal --profile <PROFILE> config set --prop api_key --value "$key")
 ```
 
-or configure a profile and pass `--profile prod` on each command:
+or configure an environment and pass `--env <ENV>` (or set `TEMPORAL_ENV`):
 
 ```bash
-temporal --profile prod config set --prop address --value "<namespace_id>.<account_id>.tmprl.cloud:7233"
-temporal --profile prod config set --prop namespace --value "<namespace_id>.<account_id>"
-(IFS= read -rs key && temporal --profile prod config set --prop api_key --value "$key")
-```
-
-or configure an environment and pass `--env prod` (or set `TEMPORAL_ENV`):
-
-```bash
-temporal env set --env prod --key address --value "<namespace_id>.<account_id>.tmprl.cloud:7233"
-temporal env set --env prod --key namespace --value "<namespace_id>.<account_id>"
-(IFS= read -rs key && temporal env set --env prod --key api-key --value "$key")
+temporal env set --env <ENV> --key address --value "<namespace_id>.<account_id>.tmprl.cloud:7233"
+temporal env set --env <ENV> --key namespace --value "<namespace_id>.<account_id>"
+(IFS= read -rs key && temporal env set --env <ENV> --key api-key --value "$key")
 ```
 
 The parentheses keep `key` out of the user's shell. `temporal` has no standard-input option, so the key is briefly visible in the process list; on a shared machine, say so.
 
-**Do not assume which of the three a user has, and do not migrate them.** `--env` (YAML, `temporal env`) is the long-standing mechanism; `--profile` (TOML, `temporal config`) is newer and the CLI still marks it EXPERIMENTAL. Both are supported — work with whichever is already configured. Read the existing values rather than asking the user to re-enter them:
+**Do not assume which one a user has, and do not migrate them.** `--env` (YAML, `temporal env`) is the long-standing mechanism; `--profile` (TOML, `temporal config`) is newer and the CLI still marks it EXPERIMENTAL. Both are supported — work with whichever is already configured. Reuse the user's working profile or env by its name. To create one, run `temporal config list` or `temporal env list` and pick an unused name. Read the existing values rather than asking the user to re-enter them:
 
 ```bash
-temporal env get --env prod --key address   # --env mechanism
-temporal config get --prop address          # --profile mechanism
+temporal env get --env <ENV> --key address   # --env mechanism
+temporal --profile <PROFILE> config get --prop address   # --profile mechanism
 ```
 
 - For Temporal Cloud the Namespace is the fully-qualified `<namespace_id>.<account_id>`, not the bare name.
 - Supplying an API key auto-enables TLS; no cert flags are needed for API-key auth.
-- The `temporal ...` commands in Steps 4–6 assume this is configured. To create an API key, see `skill-temporal-ops`.
+- The `temporal ...` commands in Steps 4–6 assume this is configured. The user creates the API key, in the Cloud UI or with `tcld apikey create` in their own terminal. Never run `tcld apikey create` from the agent's shell: it prints the new key.
 
 **Temporal-side preflight.** Confirm the CLI can reach the Namespace before deploying — this is the Temporal side of the pre-deploy access check. It should list (empty is fine) without an auth or connection error:
 
 ```bash
-temporal worker deployment list
+temporal --profile <PROFILE> worker deployment list   # or --env <ENV>; omit both when the variables are set in the agent's environment
 ```
 
 If this fails with an auth error, note first that this is a **frontend** call — it needs address, Namespace, and an API key. A control-plane login does not provide any of them; the two planes are separate:
@@ -70,7 +67,7 @@ If this fails with an auth error, note first that this is a **frontend** call �
 | | Control plane (accounts, Namespaces, API keys) | Namespace frontend (Workflows, Worker Deployments) |
 |---|---|---|
 | Interactive | `tcld login` | `temporal ...` with address + namespace |
-| Headless | `--api-key` / `TEMPORAL_CLOUD_API_KEY` | `TEMPORAL_API_KEY` |
+| Headless | `TEMPORAL_CLOUD_API_KEY`, set by the user; never `--api-key` in a command | `TEMPORAL_API_KEY` |
 
 **Use `tcld` for every Temporal Cloud control-plane operation** — accounts, Namespaces, API keys, users, service accounts. Do not use the unified CLI's `temporal cloud …` subcommands for them.
 
@@ -83,25 +80,16 @@ Two `tcld` mechanics worth knowing before you run it in an agent shell:
 - `tcld login --disable-pop-up` prints the URL instead of opening a browser. Auto-open is unreliable over SSH, in containers, and in remote sessions, and the user needs the URL in the conversation either way.
 - `tcld` prompts for confirmation before mutating operations. Non-interactively, pass the global `--auto_confirm` (note the underscore) or set `AUTO_CONFIRM=true`, then read the resulting state back — without it the command exits clean having changed nothing.
 
-**Go to the API key first.** It requires no CLI login, no browser handshake, and works on every account type:
-
-```bash
-export TEMPORAL_ADDRESS="<namespace_id>.<account_id>.tmprl.cloud:7233"
-export TEMPORAL_NAMESPACE="<namespace_id>.<account_id>"
-IFS= read -rs TEMPORAL_API_KEY && export TEMPORAL_API_KEY   # paste the key created in the Cloud UI
-```
-
-Have the user create the key in the Cloud UI, signing in however they normally do, and confirm the address against the endpoint shown on the Namespace page — some Namespaces have regional endpoints that do not follow the pattern above. Never ask them to paste the key into the conversation.
+**Go to the API key first.** It requires no CLI login, no browser handshake, and works on every account type. Have the user create the key in the Cloud UI, signing in however they normally do, and provide it as described in "Authenticate to Temporal Cloud" above. Confirm the address against the endpoint shown on the Namespace page — some Namespaces have regional endpoints that do not follow the pattern above. Never ask them to paste the key into the conversation.
 
 **A control-plane login is a convenience, not a prerequisite.** When it is available it saves asking:
 
 ```bash
 tcld namespace list             # full Namespace objects — every name with its region and endpoint
 tcld namespace get -n <ns>      # one Namespace
-tcld apikey create --name <name> --duration <d>
 ```
 
-`apikey create` mints a key for the calling user and creates a long-lived credential in their account — offer it and get explicit approval, never silently. `tcld` is not guaranteed present: check `command -v tcld`, and read `tcld <group> --help` for the flags you are about to pass.
+`tcld` is not guaranteed present: check `command -v tcld`, and read `tcld <group> --help` for the flags you are about to pass.
 
 **When a control-plane login fails, stop — do not debug it, retry it, or install another CLI.** Some accounts cannot complete a `tcld` login at all, and no flag, plugin upgrade, or alternate CLI changes that. Retrying burns turns without converging, and the browser path below reaches the same end state anyway.
 
@@ -137,17 +125,22 @@ See the selected SDK reference's **Build and package** section.
 
 **A freshly created execution role may not be assumable immediately.** `create-function` can fail with an assume-role / "cannot be assumed by Lambda" error because of IAM propagation delay. Wait a few seconds and retry; it is not a policy error, so do not start rewriting the trust policy.
 
-**Operator CLI config does not reach the function.** All three CLI mechanisms above — exported `TEMPORAL_*` variables, `--profile`, and `--env` — configure the `temporal` CLI on the operator's machine only. The function reads its own environment, set by the `--environment` block below (or a secret store). A user with a working `--env prod` or `--profile prod` still needs every value written into that block; nothing is inherited. Treat their CLI configuration as the *source* of the values, not a substitute for setting them.
+**Operator CLI config does not reach the function.** The CLI's settings — environment variables, `--profile`, or `--env` — configure the `temporal` CLI on the operator's machine only. The function reads its own environment, set by the `--environment` block below (or a secret store). A user with a working `--env <ENV>` or `--profile <PROFILE>` still needs every value written into that block; nothing is inherited. Treat their CLI configuration as the *source* of the values, not a substitute for setting them.
 
-**Resolve the values before building the block, and check they are not empty.** The command below expands shell variables, which hold values only under the env-var mechanism. Under `--env` or `--profile` they are unset, and an unset variable expands to an empty string: the JSON stays valid, `create-function` succeeds, and the function deploys with `"TEMPORAL_ADDRESS":""` — failing at first invocation with a connection error that looks nothing like its cause. Populate them from whichever mechanism the user actually has (`temporal env get --env prod --key address`, `temporal config get --prop address`), then guard:
+**Load the values and deploy in one command.** The agent's shell does not keep variables between commands. An unset variable expands to an empty string, so the function deploys with `"TEMPORAL_ADDRESS":""` and fails at first invocation with a connection error that looks nothing like its cause. If the variables are not already set, load them from the user's profile or env; each line keeps a value that is already set. This needs `jq`. Run these only inside `$(...)`: on its own, the `api_key` line prints the key.
 
 ```bash
+# --profile
+TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-$(temporal --profile <PROFILE> config get --prop address -o json | jq -r .value)}
+TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-$(temporal --profile <PROFILE> config get --prop namespace -o json | jq -r .value)}
+TEMPORAL_API_KEY=${TEMPORAL_API_KEY:-$(temporal --profile <PROFILE> config get --prop api_key -o json | jq -r .value)}
+# --env: temporal env get --env <ENV> --key <address|namespace|api-key> -o json | jq -r '.[0].value'
 : "${TEMPORAL_ADDRESS:?resolve this before deploying}"
 : "${TEMPORAL_NAMESPACE:?resolve this before deploying}"
 : "${TEMPORAL_API_KEY:?resolve this before deploying}"
 ```
 
-**Keep the API key out of commands, files, and output.** Pipe the block in from shell variables, and print only the ARN. Without `--query`, `create-function` echoes every environment variable back:
+**Keep the API key out of commands, files, and output.** In the same command, pipe the block in from those variables, and print only the ARN. Without `--query`, `create-function` echoes every environment variable back:
 
 ```bash
 printf '{"Variables":{"HOME":"/tmp","TEMPORAL_ADDRESS":"%s","TEMPORAL_NAMESPACE":"%s","TEMPORAL_API_KEY":"%s"}}' \
