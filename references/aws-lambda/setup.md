@@ -57,7 +57,7 @@ temporal config get --prop address          # --profile mechanism
 
 - For Temporal Cloud the Namespace is the fully-qualified `<namespace_id>.<account_id>`, not the bare name.
 - Supplying an API key auto-enables TLS; no cert flags are needed for API-key auth.
-- The `temporal ...` commands in Steps 4–6 assume this is configured. To create an API key, see `skill-temporal-ops`.
+- The `temporal ...` commands in Steps 4–6 assume this is configured. The user creates the API key, in the Cloud UI or with `tcld apikey create` in their own terminal. Never run `tcld apikey create` from the agent's shell: it prints the new key.
 
 **Temporal-side preflight.** Confirm the CLI can reach the Namespace before deploying — this is the Temporal side of the pre-deploy access check. It should list (empty is fine) without an auth or connection error:
 
@@ -70,7 +70,7 @@ If this fails with an auth error, note first that this is a **frontend** call �
 | | Control plane (accounts, Namespaces, API keys) | Namespace frontend (Workflows, Worker Deployments) |
 |---|---|---|
 | Interactive | `tcld login` | `temporal ...` with address + namespace |
-| Headless | `--api-key` / `TEMPORAL_CLOUD_API_KEY` | `TEMPORAL_API_KEY` |
+| Headless | `TEMPORAL_CLOUD_API_KEY`, set by the user; never `--api-key` in a command | `TEMPORAL_API_KEY` |
 
 **Use `tcld` for every Temporal Cloud control-plane operation** — accounts, Namespaces, API keys, users, service accounts. Do not use the unified CLI's `temporal cloud …` subcommands for them.
 
@@ -98,10 +98,9 @@ Have the user create the key in the Cloud UI, signing in however they normally d
 ```bash
 tcld namespace list             # full Namespace objects — every name with its region and endpoint
 tcld namespace get -n <ns>      # one Namespace
-tcld apikey create --name <name> --duration <d>
 ```
 
-`apikey create` mints a key for the calling user and creates a long-lived credential in their account — offer it and get explicit approval, never silently. `tcld` is not guaranteed present: check `command -v tcld`, and read `tcld <group> --help` for the flags you are about to pass.
+`tcld` is not guaranteed present: check `command -v tcld`, and read `tcld <group> --help` for the flags you are about to pass.
 
 **When a control-plane login fails, stop — do not debug it, retry it, or install another CLI.** Some accounts cannot complete a `tcld` login at all, and no flag, plugin upgrade, or alternate CLI changes that. Retrying burns turns without converging, and the browser path below reaches the same end state anyway.
 
