@@ -27,29 +27,29 @@ Steps 4–6 and the CLI troubleshooting paths use the `temporal` CLI. Install it
 2. **A saved `--profile` or `--env`:** use it.
 3. **Neither.** If the user can open a terminal on the agent's machine, ask them to run one of the blocks below there; the key goes in at a hidden prompt (`read -rs`). Otherwise, ask them to set the three variables in the agent's environment settings, such as a cloud sandbox's secrets, and restart the session.
 
-Configure a profile and pass `--profile prod` on each command:
+Configure a profile and pass `--profile <PROFILE>` on each command:
 
 ```bash
-temporal --profile prod config set --prop address --value "<namespace_id>.<account_id>.tmprl.cloud:7233"
-temporal --profile prod config set --prop namespace --value "<namespace_id>.<account_id>"
-(IFS= read -rs key && temporal --profile prod config set --prop api_key --value "$key")
+temporal --profile <PROFILE> config set --prop address --value "<namespace_id>.<account_id>.tmprl.cloud:7233"
+temporal --profile <PROFILE> config set --prop namespace --value "<namespace_id>.<account_id>"
+(IFS= read -rs key && temporal --profile <PROFILE> config set --prop api_key --value "$key")
 ```
 
-or configure an environment and pass `--env prod` (or set `TEMPORAL_ENV`):
+or configure an environment and pass `--env <ENV>` (or set `TEMPORAL_ENV`):
 
 ```bash
-temporal env set --env prod --key address --value "<namespace_id>.<account_id>.tmprl.cloud:7233"
-temporal env set --env prod --key namespace --value "<namespace_id>.<account_id>"
-(IFS= read -rs key && temporal env set --env prod --key api-key --value "$key")
+temporal env set --env <ENV> --key address --value "<namespace_id>.<account_id>.tmprl.cloud:7233"
+temporal env set --env <ENV> --key namespace --value "<namespace_id>.<account_id>"
+(IFS= read -rs key && temporal env set --env <ENV> --key api-key --value "$key")
 ```
 
 The parentheses keep `key` out of the user's shell. `temporal` has no standard-input option, so the key is briefly visible in the process list; on a shared machine, say so.
 
-**Do not assume which one a user has, and do not migrate them.** `--env` (YAML, `temporal env`) is the long-standing mechanism; `--profile` (TOML, `temporal config`) is newer and the CLI still marks it EXPERIMENTAL. Both are supported — work with whichever is already configured. Read the existing values rather than asking the user to re-enter them:
+**Do not assume which one a user has, and do not migrate them.** `--env` (YAML, `temporal env`) is the long-standing mechanism; `--profile` (TOML, `temporal config`) is newer and the CLI still marks it EXPERIMENTAL. Both are supported — work with whichever is already configured. Reuse the user's working profile or env by its name. To create one, run `temporal config list` or `temporal env list` and pick an unused name. Read the existing values rather than asking the user to re-enter them:
 
 ```bash
-temporal env get --env prod --key address   # --env mechanism
-temporal config get --prop address          # --profile mechanism
+temporal env get --env <ENV> --key address   # --env mechanism
+temporal --profile <PROFILE> config get --prop address   # --profile mechanism
 ```
 
 - For Temporal Cloud the Namespace is the fully-qualified `<namespace_id>.<account_id>`, not the bare name.
@@ -59,7 +59,7 @@ temporal config get --prop address          # --profile mechanism
 **Temporal-side preflight.** Confirm the CLI can reach the Namespace before deploying — this is the Temporal side of the pre-deploy access check. It should list (empty is fine) without an auth or connection error:
 
 ```bash
-temporal --profile prod worker deployment list   # or --env prod; omit both when the variables are set in the agent's environment
+temporal --profile <PROFILE> worker deployment list   # or --env <ENV>; omit both when the variables are set in the agent's environment
 ```
 
 If this fails with an auth error, note first that this is a **frontend** call — it needs address, Namespace, and an API key. A control-plane login does not provide any of them; the two planes are separate:
@@ -125,16 +125,16 @@ See the selected SDK reference's **Build and package** section.
 
 **A freshly created execution role may not be assumable immediately.** `create-function` can fail with an assume-role / "cannot be assumed by Lambda" error because of IAM propagation delay. Wait a few seconds and retry; it is not a policy error, so do not start rewriting the trust policy.
 
-**Operator CLI config does not reach the function.** The CLI's settings — environment variables, `--profile`, or `--env` — configure the `temporal` CLI on the operator's machine only. The function reads its own environment, set by the `--environment` block below (or a secret store). A user with a working `--env prod` or `--profile prod` still needs every value written into that block; nothing is inherited. Treat their CLI configuration as the *source* of the values, not a substitute for setting them.
+**Operator CLI config does not reach the function.** The CLI's settings — environment variables, `--profile`, or `--env` — configure the `temporal` CLI on the operator's machine only. The function reads its own environment, set by the `--environment` block below (or a secret store). A user with a working `--env <ENV>` or `--profile <PROFILE>` still needs every value written into that block; nothing is inherited. Treat their CLI configuration as the *source* of the values, not a substitute for setting them.
 
 **Load the values and deploy in one command.** The agent's shell does not keep variables between commands. An unset variable expands to an empty string, so the function deploys with `"TEMPORAL_ADDRESS":""` and fails at first invocation with a connection error that looks nothing like its cause. If the variables are not already set, load them from the user's profile or env; each line keeps a value that is already set. This needs `jq`. Run these only inside `$(...)`: on its own, the `api_key` line prints the key.
 
 ```bash
 # --profile
-TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-$(temporal --profile prod config get --prop address -o json | jq -r .value)}
-TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-$(temporal --profile prod config get --prop namespace -o json | jq -r .value)}
-TEMPORAL_API_KEY=${TEMPORAL_API_KEY:-$(temporal --profile prod config get --prop api_key -o json | jq -r .value)}
-# --env: temporal env get --env prod --key <address|namespace|api-key> -o json | jq -r '.[0].value'
+TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-$(temporal --profile <PROFILE> config get --prop address -o json | jq -r .value)}
+TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-$(temporal --profile <PROFILE> config get --prop namespace -o json | jq -r .value)}
+TEMPORAL_API_KEY=${TEMPORAL_API_KEY:-$(temporal --profile <PROFILE> config get --prop api_key -o json | jq -r .value)}
+# --env: temporal env get --env <ENV> --key <address|namespace|api-key> -o json | jq -r '.[0].value'
 : "${TEMPORAL_ADDRESS:?resolve this before deploying}"
 : "${TEMPORAL_NAMESPACE:?resolve this before deploying}"
 : "${TEMPORAL_API_KEY:?resolve this before deploying}"
