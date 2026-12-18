@@ -90,6 +90,15 @@ If the organization wraps credentials in its own tool (`aws-vault`, `granted`/`a
 
 **Never run `aws configure`/`aws configure sso` interactively, and never ask the user to paste access keys or session tokens into the conversation** — the wizards block an agent shell on stdin, and pasted keys land in the transcript and shell history. If neither login command applies, ask the user to configure a profile or export credentials in their own shell, then tell you when to re-run the preflight.
 
+### Check that the account lets Temporal Cloud assume a role
+
+Temporal Cloud only. A resource control policy (RCP) that denies outside principals blocks Temporal's `sts:AssumeRole`, however the trust policy is set. It only shows up when the Worker Deployment Version is validated, as access denied.
+
+Every AWS project account has such an RCP. These are accounts created through "Sign up for AWS (new)" with Google, GitHub or Builder ID, and they're listed under **Projects** at `https://settings.aws.com`. Before creating anything, ask whether the target account is one. If it is and its RCP hasn't been edited, don't deploy to it. Offer these options:
+
+1. Use a different account that isn't a project account.
+2. Have the owner upgrade to the Paid Plan and activate advanced features. Both steps are irreversible, and activation removes the spend limit. Then, from the organization's management account (AWS Settings → **Projects** → **Manage policies**), the owner edits `ManagedAccountResourceControlPolicy`, adding the [trust policy principal](#trust-policy-principals) account IDs as `aws:PrincipalAccount` in the `StringNotEqualsIfExists` condition of `DenyAnyoneOutsideMyOrgAndAWS`.
+
 ## Execution role
 
 The Lambda execution role grants the function permission to run. It is trusted by `lambda.amazonaws.com` and must have at least the `AWSLambdaBasicExecutionRole` managed policy attached (which includes the CloudWatch Logs permissions the Worker needs). This is separate from the Temporal invocation role below. Pass its ARN as `--role` when you create the function (`setup.md`, Step 2).

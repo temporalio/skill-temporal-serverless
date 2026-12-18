@@ -41,6 +41,7 @@ A successful validation confirms that:
 If validation fails:
 - Verify the Lambda function ARN and invocation role ARN in the Worker Deployment Version configuration are correct.
 - Verify the invocation role was created using the CloudFormation template and that the External ID matches the value in the Worker Deployment Version configuration.
+- If `sts:AssumeRole` is denied while the ARNs, trust policy and External ID are correct, an RCP is the likely cause. See [iam.md](iam.md#check-that-the-account-lets-temporal-cloud-assume-a-role). For accounts in other AWS Organizations, the organization's administrator needs to review the RCPs on the account, its OUs and the root.
 
 **Not every validation failure is on your side.** If the error is Temporal failing to obtain its **own** base AWS credentials (for example, `no EC2 IMDS role found`) while assuming the `wci-lambda-invoke` role, that is a Temporal-Cloud-side credential problem occurring *before* Temporal ever reaches your invocation role or Lambda. Signature: it reproduces identically no matter what you change on the AWS side, and (for Cloud) is independent of your trust policy or External ID. Do not keep editing your AWS config — verify your artifacts once (Lambda `Active` with the correct runtime; trust policy lists all five `wci-lambda-invoke` principals plus the `sts:ExternalId` condition; invoke permissions scoped to the function ARN), then escalate to Temporal support. Expect infrastructure-side rough edges while the feature is in Public Preview.
 
