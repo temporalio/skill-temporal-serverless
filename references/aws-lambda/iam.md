@@ -155,9 +155,18 @@ Then pick a path — **prefer reuse over a parallel role.** The invocation role 
 | Situation | Action |
 |---|---|
 | No role, no stack | Create the stack as documented below. |
-| A stack owns the role, and this deployment is a legitimate addition | **Update that stack**, adding your function's ARNs to `LambdaFunctionARNs` (`aws cloudformation update-stack` with the full comma-separated list — CloudFormation replaces the list, it does not merge). Reuse its `RoleARN` output. Do not create a second role. |
+| A stack owns the role, and this deployment is a legitimate addition | **Update that stack**, adding your function's ARNs to `LambdaFunctionARNs` (`aws cloudformation update-stack` with the full comma-separated list — CloudFormation replaces the list, it does not merge). Reuse its `RoleARN` output and External ID (below). Do not create a second role. |
 | A stack owns the role but is someone else's infrastructure you must not touch | Create a *separate* stack with an explicit distinct `RoleName` (for example `Temporal-Cloud-Serverless-Worker-<purpose>`) and say why in your summary. Two roles is the fallback, not the default. |
 | The role exists but no stack owns it (orphaned or hand-created) | Do not delete it blind. Either reuse it after confirming its trust policy and permissions, or create a new stack with a distinct `RoleName`. Ask the user before removing an unowned IAM role. |
+
+**Reusing a role means reusing its External ID.** Every version registered against the role sends that value, so a new one locks them all out. When adding or removing ARNs, run `update-stack --use-previous-template` with `UsePreviousValue=true` for `AssumeRoleExternalId` and `RoleName`; change only `LambdaFunctionARNs`. Read the value for `create-version` from the stack; never generate one:
+
+```bash
+EXTERNAL_ID=$(aws cloudformation describe-stacks --stack-name <STACK_NAME> --region <AWS_REGION> \
+  --query 'Stacks[0].Parameters[?ParameterKey==`AssumeRoleExternalId`].ParameterValue' --output text)
+```
+
+For a role no stack owns, it is the trust policy's `sts:ExternalId` condition.
 
 **Recovering from a rolled-back stack.** A stack in `ROLLBACK_COMPLETE` cannot be updated or re-created under the same name — delete it first, then create again with corrected parameters. Read the actual cause before changing anything:
 
@@ -216,7 +225,7 @@ Notes on the parameters above:
 
 - **Set `RoleName` explicitly** rather than relying on the default, so the name reflects this deployment and does not collide with an existing one (see the collision check above).
 - **`LambdaFunctionARNs` is a `CommaDelimitedList`.** The `'"a,b"'` quoting is required: the AWS CLI's `ParameterKey=,ParameterValue=` shorthand otherwise reads the embedded comma as the start of a new key. Keep the literal double quotes inside the single quotes.
-- **Generate the External ID rather than choosing a memorable string** — it is a confused-deputy guard. The template accepts 5–45 characters matching `[a-zA-Z0-9_+=,.@-]*`. Record it: you need the identical value when registering the Worker Deployment Version, and it is not recoverable from the version afterward.
+- **Generate the External ID rather than choosing a memorable string** — it is a confused-deputy guard. The template accepts 5–45 characters matching `[a-zA-Z0-9_+=,.@-]*`. Record it: you need the identical value when registering the Worker Deployment Version. The version does not show it afterward; the stack's parameters do.
   ```bash
   EXTERNAL_ID=$(openssl rand -hex 16)
   ```
