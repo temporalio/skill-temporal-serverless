@@ -59,7 +59,7 @@ temporal config get --prop address          # --profile mechanism
 **Temporal-side preflight.** Confirm the CLI can reach the Namespace before deploying — this is the Temporal side of the pre-deploy access check. It should list (empty is fine) without an auth or connection error:
 
 ```bash
-temporal worker deployment list
+temporal --profile prod worker deployment list   # or --env prod; omit both when the variables are set in the agent's environment
 ```
 
 If this fails with an auth error, note first that this is a **frontend** call — it needs address, Namespace, and an API key. A control-plane login does not provide any of them; the two planes are separate:
