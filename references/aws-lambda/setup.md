@@ -127,13 +127,13 @@ See the selected SDK reference's **Build and package** section.
 
 **Operator CLI config does not reach the function.** The CLI's settings — environment variables, `--profile`, or `--env` — configure the `temporal` CLI on the operator's machine only. The function reads its own environment, set by the `--environment` block below (or a secret store). A user with a working `--env prod` or `--profile prod` still needs every value written into that block; nothing is inherited. Treat their CLI configuration as the *source* of the values, not a substitute for setting them.
 
-**Load the values and deploy in one command.** The agent's shell does not keep variables between commands. An unset variable expands to an empty string, so the function deploys with `"TEMPORAL_ADDRESS":""` and fails at first invocation with a connection error that looks nothing like its cause. If the variables are not already set, load them from the user's profile or env. Run these only inside `$(...)`: on its own, the `api_key` line prints the key.
+**Load the values and deploy in one command.** The agent's shell does not keep variables between commands. An unset variable expands to an empty string, so the function deploys with `"TEMPORAL_ADDRESS":""` and fails at first invocation with a connection error that looks nothing like its cause. If the variables are not already set, load them from the user's profile or env; each line keeps a value that is already set. This needs `jq`. Run these only inside `$(...)`: on its own, the `api_key` line prints the key.
 
 ```bash
 # --profile
-TEMPORAL_ADDRESS=$(temporal --profile prod config get --prop address -o json | jq -r .value)
-TEMPORAL_NAMESPACE=$(temporal --profile prod config get --prop namespace -o json | jq -r .value)
-TEMPORAL_API_KEY=$(temporal --profile prod config get --prop api_key -o json | jq -r .value)
+TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-$(temporal --profile prod config get --prop address -o json | jq -r .value)}
+TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-$(temporal --profile prod config get --prop namespace -o json | jq -r .value)}
+TEMPORAL_API_KEY=${TEMPORAL_API_KEY:-$(temporal --profile prod config get --prop api_key -o json | jq -r .value)}
 # --env: temporal env get --env prod --key <address|namespace|api-key> -o json | jq -r '.[0].value'
 : "${TEMPORAL_ADDRESS:?resolve this before deploying}"
 : "${TEMPORAL_NAMESPACE:?resolve this before deploying}"
