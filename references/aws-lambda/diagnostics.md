@@ -111,7 +111,7 @@ Check CloudWatch logs for errors during Worker startup. In the AWS Console, go t
 
 Common errors include:
 
-- **Connection failures**: The Worker cannot reach the Temporal Service. Check that the `TEMPORAL_ADDRESS` and `TEMPORAL_API_KEY` environment variables (or `temporal.toml` config file) are correctly set on the Lambda function. For self-hosted deployments, verify network reachability.
+- **Connection failures**: The Worker cannot reach the Temporal Service. Check `TEMPORAL_ADDRESS` (or `temporal.toml`) on the function, and that the execution role can read the secret in `TEMPORAL_API_KEY_SECRET_ARN`. For self-hosted deployments, verify network reachability.
 - **TLS errors**: The TLS certificate or key is missing, expired, or does not match the Namespace.
 - **Authentication errors**: The API key is invalid or does not have access to the Namespace.
 
