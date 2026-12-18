@@ -94,11 +94,10 @@ If the organization wraps credentials in its own tool (`aws-vault`, `granted`/`a
 
 Temporal Cloud only. A resource control policy (RCP) that denies outside principals blocks Temporal's `sts:AssumeRole`, however the trust policy is set. It only shows up when the Worker Deployment Version is validated, as access denied.
 
-Every AWS project account has such an RCP. These are accounts created through "Sign up for AWS (new)" with Google, GitHub or Builder ID, and they're listed under **Projects** at `https://settings.aws.com`. Before creating anything, ask whether the target account is one. If it is and its RCP hasn't been edited, stop and offer these options:
+Every AWS project account has such an RCP. These are accounts created through "Sign up for AWS (new)" with Google, GitHub or Builder ID, and they're listed under **Projects** at `https://settings.aws.com`. Before creating anything, ask whether the target account is one. If it is and its RCP hasn't been edited, don't deploy to it. Offer these options:
 
-1. Use a different account.
-2. Have the owner upgrade to the Paid Plan and activate advanced features. Both steps are irreversible, and they remove the spend limit. Then the owner edits `ManagedAccountResourceControlPolicy`, adding the [trust policy principal](#trust-policy-principals) account IDs as `aws:PrincipalAccount` in the `StringNotEqualsIfExists` condition of `DenyAnyoneOutsideMyOrgAndAWS`.
-3. Stop.
+1. Use a different account that isn't a project account.
+2. Have the owner upgrade to the Paid Plan and activate advanced features. Both steps are irreversible, and activation removes the spend limit. Then, from the organization's management account (AWS Settings → **Projects** → **Manage policies**), the owner edits `ManagedAccountResourceControlPolicy`, adding the [trust policy principal](#trust-policy-principals) account IDs as `aws:PrincipalAccount` in the `StringNotEqualsIfExists` condition of `DenyAnyoneOutsideMyOrgAndAWS`.
 
 ## Execution role
 
